@@ -1,0 +1,190 @@
+# Building a duplex client
+
+Start the [Gufo server](README.md#realtime-websocket) and connect to
+`ws://127.0.0.1:19067/v1/realtime`. This interface uses the Gufo host
+patch shipped with the extension. Check `session.created.session.duplex`
+for `unit_samples: 24000` and `annotations: true` before using annotations.
+A unit covers one second. A spoken turn can span several units.
+
+## Choose the output once
+
+Send a `session.update` before input and wait for `session.updated`.
+Skip this step for default voice output without tools. Use exactly one
+output modality. The alternative to `"audio"` is `"text"`.
+
+```json
+{"type":"session.update","session":{"instructions":"Answer in English. Be brief.","output_modalities":["audio"]}}
+```
+
+Gufo appends session instructions after server instructions. Keep both
+short. The ordinary duplex prompt allows a total of 2,048 instruction tokens.
+Text output skips speech synthesis. The server still loads the voice assets
+and uses the reference WAV. The assistant's words appear in
+`response.output_text.delta` for text or
+`response.output_audio_transcript.delta` alongside
+`response.output_audio.delta` for speech. These are assistant words.
+User transcription requires a separate recognizer.
+
+Leave transcription, turn detection and voice selection unset. The server
+selects the reference voice. Manual commits and `response.create` are
+incompatible with this continuous input clock. To change instructions,
+output mode or tool declarations after sending input, start a new session.
+Use typed messages to steer an ongoing conversation.
+
+## Send one sample clock
+
+Keep a reader running independently while sending mono signed little-endian
+PCM16 at 24,000 Hz. Send real silence for quiet time. A 20 ms packet is 480
+samples or 960 bytes. A packet can span a unit boundary. Keep each packet
+at or below 24,000 samples.
+
+```python
+await ws.send(json.dumps({
+    "type": "input_audio_buffer.append",
+    "audio": base64.b64encode(pcm16).decode("ascii"),
+}))
+```
+
+Before the packet that finishes the unit, optionally send **one** annotation.
+Combine a picture, words and any controls in the same event. A user text
+item also consumes the slot.
+This example targets the third second, samples 48,000 through 71,999.
+Use the same socket for all events. A picture is an encoded still, with no
+assumption about its source. `capture_ms` is a client timestamp. Gufo
+echoes it without using it to reschedule media.
+
+```python
+await ws.send(json.dumps({
+    "type": "input_audio_buffer.annotate",
+    "event_id": "note-3",
+    "sample_start": 48000,
+    "capture_ms": 2071,
+    "image_id": "frame-3",
+    "image": base64.b64encode(png_or_jpeg).decode("ascii"),
+    "text": "Use the circle.",
+    "listen_only": True,
+}))
+```
+
+| Field | Contract |
+| --- | --- |
+| `sample_start` | Required zero-based offset of the current unfinished unit. Late, future and duplicate annotations produce errors. |
+| `event_id` | Optional client ID up to 512 UTF-8 bytes. Returned as `client_event_id`. |
+| `capture_ms` | Optional nonnegative integer, at most 2⁵³ − 1. |
+| `image_id` | Up to 64 bytes. Required for image data. Send it alone to mark a missing picture. |
+| `image` | Standard base64, at most 2 MiB decoded. The native decoder bounds each side at 16,384 pixels and total pixels at 64 Mi. Resize at capture time. |
+| `text` | One nonempty message up to 2,048 UTF-8 bytes. No NUL. |
+| `listen_only` | Consume this unit without speaking or publishing new tool calls. Keep sending it on every quiet unit. |
+| `interrupt` | Ask the provider to discard pending speech and observe this unit. Implies `listen_only`. Explicit false for `listen_only` conflicts with this request. |
+
+For a typed message without an image or controls, this standard item uses
+the same single annotation slot by arrival order.
+
+```json
+{"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"I meant the square."}]}}
+```
+
+A typed message still needs a complete audio unit. If the microphone is
+off, append silence. A client with two visual sources can compose them
+into a single image or interleave successive frames. Keep the mapping
+between sources and IDs on the client. A crop can preserve details that
+disappear when a whole screen is scaled down.
+
+## Read the receipts
+
+1. `input_audio_buffer.annotated` confirms staging only. On a rejected
+   annotation, keep the microphone moving. Never retarget an old image to
+   make a retry succeed. Match a rejection on `error.event_id` to the
+   client request. The outer `event_id` identifies the server event.
+   Rejected PCM does not advance the accepted sample clock.
+2. `input_audio_buffer.processed` confirms a completed unit, including
+   quiet ones. Check the sample range, `seq` and `frame_id` (one-based),
+   `client_event_id`, `capture_ms`, `image_id`, `text_accepted`,
+   `listen_only` and `interrupt`. The sample end is exclusive.
+   `image_status` can be `none`, `accepted`, `missing`, `invalid` or
+   `disabled`. A malformed envelope fails before staging. A valid envelope
+   containing undecodable image bytes can complete with `invalid`. Late
+   and future units are rejected by the host. A model can still guess when
+   it has no image. Check the receipt before trusting an answer.
+3. Group output by `turn_id` and `turn_end`. Zero means no active spoken
+   turn. `decision` is `speak` or `listen`. A listening unit can still
+   publish a tool call when quiet observation is off. `response.done`
+   closes a single output unit. Keep reading for the next one.
+4. `decision_ms` measures native frame processing to the spoken decision
+   and text. `total_ms` measures through the processed receipt, including
+   pending tool decoding. Speaking units can still be synthesizing.
+   `response.done` carries status and usage without an updated timer.
+   `context_tokens` estimates occupied model cache cells. Context can
+   shrink after eviction. Use client timestamps for playback and network
+   latency. A text delta can be ahead of the sound it describes.
+
+`input_audio_buffer.clear` discards the partial samples and staged
+annotation. Resume at the `sample_start` in the cleared receipt. Complete
+units remain in context. Keep the sender bounded by the difference
+between submitted samples and acknowledged `sample_end`. Reduce image
+frequency if the gap grows. A worker queue overflow ends the session
+with `duplex_input_overflow` and WebSocket close 1013 if the socket
+can still deliver it. The transport has separate limits and may close
+with 1009. Start a fresh session at sample zero on disconnect. Never
+blindly resend unacknowledged PCM.
+
+A reader can expect these common sequences. The table omits item and
+content-part bookkeeping. Text can arrive before PCM. The last speech
+packet can contain PCM without text.
+
+| Input or decision | Selected events in order |
+| --- | --- |
+| Observed picture | `input_audio_buffer.annotated` → `input_audio_buffer.processed` with `decision: listen` |
+| Speech | `input_audio_buffer.processed` → `response.created` → transcript delta → audio delta → `response.done` |
+| Tool without speech | `input_audio_buffer.processed` → `response.created` → `response.output_item.done` with a function call → `response.done` |
+
+## Interruption and playback
+
+Clear the local playback queue immediately when the user explicitly stops
+speech. Reject in-flight audio until the matching interrupt unit has
+completed. Audio already handed to a device may still play. See
+[talk.py](examples/talk.py) for this ordering. Quiet observation alone can
+leave speech queued for release. Holding the local player freezes its
+position and inputs. Ducking lowers volume while playback continues.
+
+`response.cancel` is scoped to an active output callback, which may have
+finished by the time the event arrives. It cannot stop a long inference
+inside the current append. Specify `response_id` from `response.created`
+to avoid cancelling a newer unit. A stale ID or an idle session returns
+`response_cancel_not_active`. There is no sample-accurate undo of earlier
+speech or earlier input. An interrupt does not cancel external work.
+
+## Hand off a task
+
+Include function declarations in the initial session update. Native tools
+use a separate constrained greedy decoder with its own turn policy. The
+ordinary startup listen and speak threshold options do not control it.
+
+```json
+{"type":"session.update","session":{"output_modalities":["text"],"tools":[{"type":"function","name":"get_weather","description":"Look up current weather in a city.","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}]}}
+```
+
+Read complete `function_call` items from `response.output_item.done`.
+Use the provider's `call_id`, parse the JSON string `arguments` as an object and
+validate the name and arguments against your own allowed operations.
+Authorize outside the model. The extension never executes functions.
+While waiting, continue sending audio and reading events. When the result
+is available, use the matching ID from that connection, for example
+
+```json
+{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"tc_000001","output":"{\"forecast\":\"snow\"}"}}
+```
+
+A successful receipt is `conversation.item.created`. An accepted result
+enters the next unit. Up to 64 calls can be outstanding, with up to 64 KiB
+per output string, without NUL. Duplicate, unknown and cross-session results must be kept out
+of the stream. IDs are local to the connection and may repeat on reconnect.
+Discard old callbacks on disconnect. An unfinished call may resume after
+quiet observation. Check the user's latest instructions before acting.
+
+Keep secrets out of tool results. The model sees their contents and may
+repeat them. Structured transport keeps protocol data separate from speech
+but cannot guarantee how the model paraphrases a result.
+
+See [the socket replays](bench/socket_README.md) and
+[the delayed tool test](bench/fc/README.md) for executable examples.

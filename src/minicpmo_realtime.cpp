@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <duplex.hpp>
 #include <filesystem>
 #include <gufo/ext/asr.hpp>
@@ -94,6 +95,7 @@ public:
       return Fail(error, "duplex unit unavailable for annotation");
     mcpmo::Input in;
     in.seq = seq_ + 1;
+    in.stream_text = stream_text_;
     in.listen_only = a.listen_only;
     in.interrupt = a.interrupt;
     in.text = a.text;
@@ -116,7 +118,8 @@ public:
     try {
       if (!engine_)
         engine_ = std::make_unique<mcpmo::Duplex>(model_, session_);
-      const mcpmo::Input empty;
+      mcpmo::Input empty;
+      empty.stream_text = stream_text_;
       auto result =
           mic_.append(*engine_, pcm, annotation_ ? *annotation_ : empty);
       if (!result)
@@ -126,7 +129,7 @@ public:
       seq_ = unit.seq;
       if (unit.speak && !speaking_) {
         ++turn_;
-        delivered_ = false;
+        audio_delivered_ = false;
       }
       const auto turn_id = (speaking_ || unit.speak) ? turn_ : 0;
       speaking_ = turn_id && !unit.turn_ended;
@@ -159,7 +162,7 @@ public:
       reply->cancelled = true;
       // The native snapshot covers an entire reply. Rewinding an older
       // unit would also erase intervening microphone input and tool state.
-      if (!delivered_ && unit.speak && session_.tools.empty() &&
+      if (!audio_delivered_ && unit.speak && session_.tools.empty() &&
           !session_.text_output) {
         if (!engine_->cut_reply())
           failed_ = true;
@@ -167,21 +170,31 @@ public:
       }
       return true;
     };
-    if (cancelled())
-      return cancel();
-    if (!unit.text.empty()) {
-      if (!callbacks.on_text(unit.text))
-        return cancel();
-      delivered_ = true;
-      reply->text = std::move(unit.text);
-      reply->first_text_ms = unit.total_ms;
+    bool stopped = cancelled();
+    if (!stopped && !unit.text.empty()) {
+      stopped = !callbacks.on_text(unit.text);
+      if (!stopped) {
+        reply->text = std::move(unit.text);
+        reply->first_text_ms = unit.total_ms;
+      }
     }
-    if (cancelled())
+    // Drain even on cancellation. Otherwise this callback could be mistaken
+    // for the next unit. Keep the owner thread serialized across submissions.
+    if (unit.audio_pending) {
+      try {
+        engine_->finish_audio(unit);
+        reply->total_ms = unit.total_ms;
+      } catch (const std::exception& e) {
+        failed_ = true;
+        return Fail(error, e.what());
+      }
+    }
+    if (stopped || cancelled())
       return cancel();
     if (!unit.pcm.empty()) {
       if (!callbacks.on_audio(unit.pcm))
         return cancel();
-      delivered_ = true;
+      audio_delivered_ = true;
       reply->audio_samples = unit.pcm.size();
       reply->first_audio_ms = unit.total_ms;
     }
@@ -233,7 +246,8 @@ private:
   std::optional<mcpmo::Unit> pending_;
   std::optional<Processed> processed_;
   std::int64_t seq_ = 0, turn_ = 0;
-  bool failed_ = false, speaking_ = false, delivered_ = false;
+  const bool stream_text_ = !std::getenv("MCPMO_WAIT_FOR_PCM");
+  bool failed_ = false, speaking_ = false, audio_delivered_ = false;
 };
 
 // One native context at a time. Preload before the server reports ready.

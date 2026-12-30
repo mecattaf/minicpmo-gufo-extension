@@ -109,41 +109,59 @@ gufo serve asr --model "$model" --minicpmo-voice "$voice" \
   --context 8192 --host 127.0.0.1 --port 19067
 ```
 
-For an interactive client with PipeWire, Python and `websockets` 16 or 17,
-run `python3 examples/talk.py --buffer-ms 150`. Use headphones. Press
-Enter to pause and resume, type `m` then Enter to mute the mic, or
-`q` then Enter to quit. See [the controls](CONTROLS.md) for startup
-timing, turn decisions and system instructions.
+Open a second terminal at the extension root with Python 3.11+ and
+`websockets` 16 or 17. Try a typed arithmetic question over nine seconds
+of silent PCM. Choose a new output directory for each run.
 
-Connect to `ws://127.0.0.1:19067/v1/realtime` with no intent. After
-`session.created`, send continuous 24 kHz mono PCM16 through
-`input_audio_buffer.append` (base64, at most one second per append).
-Read audio and transcript deltas concurrently. One `response.done`
-completes one output unit. Keep the connection open through silence.
-See [bench/realtime.py](bench/realtime.py) for a working client.
+```bash
+python3 bench/socket_replay.py --out probe-run --cases probe --wav
+```
 
-Leave turn detection and input transcription null. Manual commits,
-`response.create` and turn items are rejected. `input_audio_buffer.clear`
-discards unprocessed partial input. `response.cancel` can interrupt an active
-response callback. It cannot rewind processed inputs or cut an in-progress
-native inference step. Ordinary spoken interruptions use the microphone.
-The built-in browser page has turn-based controls.
+Check `probe-run/probe.json` for the receipts and answer. The WAV holds
+assistant audio only. Add `--mode text` to skip synthesis.
+
+For interactive use, run `python3 examples/talk.py --buffer-ms 150` with
+headphones and PipeWire. Try `/say What did
+I just ask?` then Enter. Press `l` then Enter to let the model listen
+quietly, or `x` then Enter to interrupt it. Add `--text-output` for spoken
+text with synthesis disabled. This client always opens the mic. It handles
+speech and typed messages. Use [the controls](CONTROLS.md) to choose between
+holding playback, ducking volume and interrupting an answer.
+
+For pictures, install the matching [vision file](models/README.md).
+Start the same server with `--minicpmo-vision`. For occasional fine
+desktop detail try `--minicpmo-max-slices 6`. More tiles cost time and
+context. A tight crop can be faster.
+
+Connect to `ws://127.0.0.1:19067/v1/realtime` without an intent.
+After `session.created`, configure output, instructions and tools before the
+first input. Send continuous 24 kHz mono PCM16, including silence, through
+`input_audio_buffer.append`. Read replies concurrently. Each completed
+second produces a receipt, even while the model listens. Send an optional
+picture, typed text and listening controls on that same sample clock.
+
+- [Realtime protocol and examples](REALTIME.md) covers timing, structured
+  calls, results and error handling.
+- [Replay tests](bench/socket_README.md) exercise this path without devices.
+  [Audio only](bench/realtime.py) uses the smaller continuous interface.
 
 ## Scope and compatibility
 
 - Gufo 0.45.0 is the floor. Stock v0.45.0 supports continuous CLI input.
-  The socket needs [Gufo #2707](https://github.com/gufo-org/gufo/pull/2707).
-  The flake carries a [backport](packaging/gufo-0.45-duplex.patch) to
-  the release. The patch for [main at a8c1d609](packaging/gufo-main-duplex.patch)
-  uses the newer Rust model table. Apply one matching patch only. Once
-  upstream includes the API, use its SDK and rebuild the module.
-- One active conversation per server. The first is preloaded. A fresh
-  model context reuses the weights after disconnect. Send short appends and keep
-  consuming replies. Only short sessions have been tested.
-- This is voice chat. Standalone transcription, standalone TTS, text-only
-  generation, tool calls and video input are outside these providers.
-  Use `--system` and `--seed` with `gufo speak` for custom instructions
-  and sampling seeds. The speech path uses the five-step Token2Wav cache.
+  [Gufo #2707](https://github.com/gufo-org/gufo/pull/2707) proposes the
+  continuous socket. This checkout also needs the follow-up for annotations,
+  unit receipts and asynchronous tool results. The flake carries both in
+  the [release patch](packaging/gufo-0.45-duplex.patch). A separate
+  [main patch](packaging/gufo-main-duplex.patch) targets a8c1d609.
+  Use one matching patch and rebuild the module against that host.
+- A server admits one conversation at a time. Connections share weights.
+  Each reconnect gets fresh context. Keep the socket on loopback or use a
+  secure tunnel. The built-in browser page uses turn-based controls.
+- Your application supplies frames, timestamps and microphone samples.
+  It owns playback, approval, execution and cancellation of external work.
+  There is no standalone transcription or standalone TTS provider here.
+  The speech path uses the five-step Token2Wav cache. For `gufo speak`,
+  use `--system` and `--seed` for instructions and sampling seeds.
 - The [development notes](packaging/README.md) cover the standalone SDK
   build, the stock CLI option and the reused Qwen4 kernels. See also the
   [licenses and dependency notices](THIRD_PARTY_NOTICES.md).

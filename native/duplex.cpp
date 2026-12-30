@@ -113,6 +113,8 @@ struct Duplex::Impl {
     std::mutex mutex;
     std::condition_variable ready;
     int audio_id = 0;
+    Clock::time_point submitted{};
+    std::int64_t pending_id = 0;
     std::int64_t next_seq = 1;
     bool failed = false;
     bool final = false;
@@ -223,6 +225,7 @@ Unit Duplex::step(const float *pcm, std::size_t count,
 Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
     auto &s = *impl_;
     auto *ctx = s.ctx.get();
+    if (s.pending_id) throw std::logic_error("finish pending audio first");
     if (s.failed) throw std::runtime_error("reopen failed duplex session");
     if (count != 16000 || !finite_pcm(pcm, count))
         throw std::invalid_argument("Duplex input requires one second of finite 16 kHz mono PCM");
@@ -306,12 +309,26 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
     out.decision_ms = result.ms_total;
     out.tts_input_tokens = static_cast<int>(ctx->duplex_unit_gen_tokens.size());
 
+    out.total_ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
     if (ctx->live_text_output) {
         out.final = out.turn_ended;
-        out.total_ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
         s.failed = false;
-        return out;
+    } else {
+        out.audio_pending = true;
+        s.pending_id = id;
+        s.submitted = start;
+        if (!input.stream_text || !out.speak) finish_audio(out);
     }
+    return out;
+}
+
+void Duplex::finish_audio(Unit &out) {
+    auto &s = *impl_;
+    if (!out.audio_pending || !s.pending_id || out.frame_id != s.pending_id)
+        throw std::logic_error("expected matching pending speech");
+    const auto id = s.pending_id;
+    const auto start = s.submitted;
+    s.pending_id = 0;
     std::unique_lock<std::mutex> lock(s.mutex);
     if (!s.ready.wait_until(lock, start + std::chrono::milliseconds(wait_ms),
                             [&s] { return s.audio_id != 0; }) ||
@@ -322,8 +339,8 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
     out.final = s.final;
     s.audio_id = 0;
     s.failed = false;
+    out.audio_pending = false;
     out.total_ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
-    return out;
 }
 
 bool Duplex::add_tool_output(const std::string &call_id, const std::string &output, std::string &error) {
@@ -335,7 +352,7 @@ bool Duplex::add_tool_output(const std::string &call_id, const std::string &outp
 }
 
 bool Duplex::cut_reply() {
-    if (impl_->tools.enabled()) return false;
+    if (impl_->failed || impl_->tools.enabled()) return false;
     impl_->partial_utf8.clear();
     return omni_duplex_cut_reply(impl_->ctx.get());
 }

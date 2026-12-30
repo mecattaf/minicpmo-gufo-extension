@@ -78,7 +78,14 @@ MiniCPM defaults kept counting. These are individual examples. The
 89 ms combines this player's behavior with the detector on this input.
 It is not a MiniCPM measurement or a promised latency.
 
-### What the current code permits
+### What the original timing build permitted
+
+These measurements predate [the newer controls](../CONTROLS.md). Today
+`x` flushes local playback and marks a quiet interrupt unit while the
+microphone continues. In speech mode the provider can publish text first,
+then drain PCM during Respond. A whole-reply cut on cancellation is
+limited to previously unplayed speech in ordinary audio sessions. It is
+disabled for tool and text sessions.
 
 - The [Gufo 0.45 patch](../packaging/gufo-0.45-duplex.patch) lets a
   provider consume continuous appends without manual commits or turn
@@ -96,9 +103,9 @@ It is not a MiniCPM measurement or a promised latency.
   restores a whole reply snapshot. It can erase later microphone input
   too. Use it only between steps for a wholly undelivered reply with a
   plan for preserving intervening input. The provider rejects partial
-  truncation. Its current cancellation path can attempt whole-reply
+  truncation. The original cancellation path could attempt whole-reply
   rollback after an earlier unit was delivered. Avoid using cancellation
-  as a general interruption gesture. The example client uses a local hold.
+  as a general interruption gesture. The original example used a local hold.
 - LFM3's [TruncateReply](https://github.com/gufo-org/lfm3-gufo-extension/blob/main/audio/realtime.cpp#L373)
   can keep the played prefix at audio frame granularity and retain a later
   user turn. That capability belongs to the provider.

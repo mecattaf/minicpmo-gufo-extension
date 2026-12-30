@@ -1,0 +1,64 @@
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -6054,6 +6054,7 @@
+ 
+     // One decision boundary only. Never record or replay microphone or camera data.
+     struct ReplyStart {
++        llama_state_seq_flags flags = LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY;
+         std::vector<uint8_t> recurrent;
+         int position, dropped;
+         size_t sampled, extra, units, rounds;
+@@ -13764,16 +13765,39 @@
+ // Keep the input prefill, but none of the unconfirmed reply. Attention is append-only
+ // between evictions; the O5 recurrent layers need a separate snapshot before SPEAK.
+ static void save_reply_start(omni_context * c, size_t sampled, const std::mt19937 & rng) {
++    const auto t0 = std::chrono::steady_clock::now();
+     auto & saved = c->duplex->reply_start;
+     saved.reset();
+     if (c->live_previous_unplayed || o5_window_unit_mode(c) || c->canvas_track_enabled ||
+         c->sliding_window_config.mode != "off") return;
+-    constexpr auto flags = LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY;
+-    const size_t size = llama_state_seq_get_size_ext(c->ctx_llama, 0, flags);
+-    if (!size || size > (512u << 20)) return;
++    auto * llm = c->ctx_llama;
++    constexpr llama_state_seq_flags host = LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY;
++    // Keep the byte guard on the full recurrent state. ON_DEVICE only
++    // reports the metadata size and owns one checkpoint per sequence.
++    const size_t bytes = llama_state_seq_get_size_ext(llm, 0, host);
++    if (!bytes || bytes > (512u << 20)) return;
+     auto s = std::make_unique<DuplexPipeline::ReplyStart>();
+-    s->recurrent.resize(size);
+-    if (llama_state_seq_get_data_ext(c->ctx_llama, s->recurrent.data(), size, 0, flags) != size) return;
++    auto capture = [&](llama_state_seq_flags flags, size_t size) {
++        if (!size || size > bytes) return false;
++        s->flags = flags;
++        s->recurrent.resize(size);
++        return llama_state_seq_get_data_ext(llm, s->recurrent.data(), size, 0, flags) == size;
++    };
++    const char * mode = std::getenv("MCPMO_DEVICE_SNAPSHOT");
++    bool device = false;
++    if (mode && std::strcmp(mode, "1") == 0 &&
++        llama_n_seq_max(llm) == 1 && llama_n_rs_seq(llm) == 0 &&
++        llama_model_is_hybrid(llama_get_model(llm))) {
++        constexpr llama_state_seq_flags flags = host | LLAMA_STATE_SEQ_FLAGS_ON_DEVICE;
++        device = capture(flags, llama_state_seq_get_size_ext(llm, 0, flags));
++    }
++    if (!device && !capture(host, bytes)) return;
++    if (mode) {
++        const double ms = std::chrono::duration<double, std::milli>(
++            std::chrono::steady_clock::now() - t0).count();
++        print_with_timestamp("[prof] reply snapshot device=%d bytes=%zu host=%zu ms=%.2f\n",
++                             int(device), bytes, s->recurrent.size(), ms);
++    }
+     s->position = c->n_past;
+     s->dropped = c->kv_dropped_pos;
+     s->sampled = sampled;
+@@ -13803,7 +13827,7 @@
+     llama_synchronize(llm);
+     auto mem = llama_get_memory(llm);
+     const auto & bytes = s->recurrent;
+-    if (llama_state_seq_set_data_ext(llm, bytes.data(), bytes.size(), 0, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY) != bytes.size() ||
++    if (llama_state_seq_set_data_ext(llm, bytes.data(), bytes.size(), 0, s->flags) != bytes.size() ||
+         !llama_memory_seq_rm(mem, 0, s->position, -1) || llama_memory_seq_pos_max(mem, 0) != s->position - 1) return false;
+ 
+     c->n_past = s->position;

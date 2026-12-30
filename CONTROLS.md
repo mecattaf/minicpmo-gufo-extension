@@ -33,7 +33,20 @@ python3 examples/talk.py --buffer-ms 150
 | --- | --- | --- |
 | Enter | Hold playback at the next 20 ms block. Enter again resumes queued samples in order. | No new microphone packets during the hold. A unit already submitted can finish. |
 | m then Enter | Toggle microphone mute while playback continues. | Zero samples replace microphone input. Time advances and the model can speak. |
+| d then Enter | Lower or restore the queued audio over 20 ms. The default reduction is 12 dB. | Playback advances normally and microphone input continues. |
+| l then Enter | Toggle quiet observation from the next available unit. Already queued speech plays out. | `listen_only` on each marked unit. Audio, words and pictures still enter the conversation. |
+| x then Enter | Flush local playback immediately and ignore earlier replies through the matching receipt. | Interrupt the current unfinished answer on the next available unit. Keep the microphone running. |
+| /say TEXT then Enter | Queue one typed message. | A text event on the next available unit, up to 2,048 UTF-8 bytes. |
 | q then Enter | Close the connection and release the audio devices. | End of conversation. A reconnect starts with fresh context. |
+
+Choose `--duck-db 1` through `--duck-db 60` for the volume reduction.
+Ducking cannot recover words you missed while the volume was low.
+Use Enter if the next word must wait for you. An interrupt discards queued
+audio and cannot restore it. A unit that already has an annotation cannot
+be changed. The next one takes the new control. While holding with
+Enter, `x` clears queued PCM immediately. Gufo receives the interrupt
+only once the sender resumes. With `--text-output`, the
+example skips the speaker process and writes assistant words to stdout.
 
 The microphone stays open during hold and mute. Captured blocks are
 discarded locally. Devices can still play samples already submitted to
@@ -46,6 +59,16 @@ new audio reaches an empty output queue. Zero is the default. Start at
 150 if you hear gaps, then reduce it if onset feels slow. It costs
 latency, including after natural gaps, and cannot fix large stalls.
 The client aborts if queued audio exceeds five seconds.
+
+On servers with timed input controls, the client also tracks the last
+processed `sample_end`. After five seconds of unacknowledged microphone
+input, it stops before sending another packet and asks you to reconnect.
+Mute advances this clock. Hold freezes it. A fresh connection starts
+at sample zero, so the client never replays uncertain input.
+
+If Gufo reports a failed `response.done`, the client stops and shows
+the reported reason, even if you already saw part of the transcript.
+A cancelled reply leaves the conversation open.
 
 ## Model settings
 
@@ -60,12 +83,14 @@ sampling behavior.
 | `--minicpmo-startup-listen N` | Force the first N one-second units to listen. Default 3, range 0–3. Zero allows an immediate decision after the first complete unit. |
 | `--minicpmo-speak-threshold P` | Switch to a binary decision at the start of a turn. Begin speech when the probability of speaking exceeds P, strictly between 0 and 1. Omit for native token sampling. |
 | `--minicpmo-system TEXT` | Optional instructions in the native duplex prompt, up to 2,048 tokens. For example, ask for concise answers or for the model to wait through pauses. |
+| `--minicpmo-vision` | Load the optional F16 vision model. Pictures otherwise receive `disabled`. |
+| `--minicpmo-max-slices N` | Enable up to 1–9 tiles per picture, plus the overview. The native default is one overview. |
 
 For brief questions, try changing only `--minicpmo-startup-listen 0`
 first. For a separate experiment, add `--minicpmo-speak-threshold 0.3`.
 Both quants generated audio on pure silence with that combination
 in [one startup test](bench/TURNS.md#can-it-speak-without-a-caller).
-If the assistant must stay quiet, use Enter to hold the session.
+Use quiet observation to keep listening or Enter to freeze the session.
 Muting the microphone alone still advances the model.
 
 Lower thresholds can cause premature replies. In binary mode
@@ -91,13 +116,10 @@ provider options on the serving path.
   callback. The [native rollback function](https://github.com/OpenBMB/llama.cpp-omni/blob/de250a94fbeb31711891e702b12963002bf676a7/tools/omni/omni.cpp#L13787)
   targets an entire undelivered reply. There is no sample-accurate
   rewind of model memory for a partially heard utterance.
-- OpenBMB's [full model](https://huggingface.co/openbmb/MiniCPM-o-5_5)
-  also supports video and tool calling. [DuFlex](https://github.com/OpenBMB/MiniCPM-o/blob/main/docs/DuFlex_en.md)
-  describes steering behavior with context, instructions and tools.
-  This extension exposes audio conversation and assistant transcripts.
-  It does not expose a camera, agent actions or a tool-execution loop.
-- The [pinned native library](https://github.com/OpenBMB/llama.cpp-omni/blob/de250a94fbeb31711891e702b12963002bf676a7/tools/omni/omni-ios.h#L89-L103)
-  also has per-unit listen-only, text and image inputs. Gufo's current
-  continuous socket carries microphone audio. Exposing forced listening
-  while continuing to ingest speech would require a distinct per-unit
-  control. Pausing the local client deliberately freezes the input clock.
+- [Timed inputs](REALTIME.md) let applications attach a picture and
+  words to the same unit. One image can contain a composite made by the
+  caller. Capture and source selection belong to the application.
+- The [tool path](bench/fc/README.md) runs its own constrained decoder.
+  It starts immediately and makes its own turn decisions. A silent unit
+  defers an unfinished call. Interrupting speech cannot retract a published
+  tool call. Deal with task cancellation separately in your application.

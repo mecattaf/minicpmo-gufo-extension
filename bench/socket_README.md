@@ -8,24 +8,37 @@ and structured calls. Optional WAVs contain concatenated assistant PCM.
 ## Run
 
 From the extension root, use Python 3.11+ with websockets 16 or 17.
-`bench/mixed.py` also needs Pillow, eSpeak NG and FFmpeg. Generate
+`bench/mixed.py` also needs Pillow (12.3.0 for the original scenes),
+eSpeak NG and FFmpeg. Generate
 one set of fixtures for both quants. Every case gets a fresh connection.
 Use `--url ws://127.0.0.1:PORT/v1/realtime` to change the default port
-19067. Choose new output directories.
+19067. Choose new output directories. For the paced comparisons, use
+the [server command](../README.md#realtime-websocket) with `--context 8192`
+and `--minicpmo-vision`. Leave the slice limit and sampling options at
+their defaults. Set the instructions once per session on the client.
 
 ```sh
 python3 -m unittest discover -s bench -p 'socket_test*.py'
 python3 bench/socket_replay.py --fast --out smoke --cases legacy reject probe
 
 python3 bench/mixed.py /tmp/mixed-input
+policy=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["system"])' < /tmp/mixed-input/speech.json)
 python3 bench/socket_replay.py --fixtures /tmp/mixed-input --out speech --wav \
-  --cases left-circle right-circle left-square right-square audio text image \
-  missing late future corrupt typed hold stop correction repeat
+  --instructions "$policy" --cases left-circle right-circle left-square right-square \
+  typed hold stop repeat correction
+python3 bench/socket_replay.py --fixtures /tmp/mixed-input --out count --wav \
+  --instructions "$policy" --cases count-normal count-cut count-pause
+python3 bench/socket_replay.py --fixtures /tmp/mixed-input --out controls --wav \
+  --instructions "$policy" --cases audio text image missing late future corrupt
 python3 bench/socket_replay.py --fixtures /tmp/mixed-input --out words --mode text \
-  --cases left-circle right-circle left-square right-square typed hold repeat
+  --instructions "$policy" --cases left-circle right-circle left-square right-square typed hold repeat
 python3 bench/socket_replay.py --fixtures /tmp/mixed-input --out motion --wav \
-  --cases screen crop motion camera combined alternating watch
+  --instructions "$policy" --cases screen crop motion camera combined alternating watch
 ```
+
+Record the build and server flags with `--label`. Check the model ID,
+input hashes and `session_update_sha256` when comparing runs. The tool
+cases below use a separate instruction.
 
 - `legacy` sends ordinary PCM with no session update or annotations. The
   harness checks new server receipts. `reject` sends invalid requests,
@@ -46,6 +59,11 @@ python3 bench/socket_replay.py --fixtures /tmp/mixed-input --out motion --wav \
   case tests recall of a word spoken during quiet observation. Context
   position can decrease when tokens leave the context. A completed
   stream alone says nothing about recall.
+- Generate the fixtures with `mixed.py --long` to include `walk`. Run
+  `--cases walk` at normal speed to keep one connection open through
+  fifteen minutes and a final question. The report counts accepted units,
+  context positions and sender lag. A partial trace on failure records the
+  last completed unit. Keep server memory measurements alongside it.
 - Add `--cancel` to a speaking case to race its first response callback.
   Inspect response status and any `response_cancel_not_active` error.
   This does not cancel native work already in progress, change the FIFO
@@ -78,6 +96,27 @@ results, and whether the public transcript contains markup or the private
 sentinel. A receipt proves acceptance. Check whether the spoken answer
 changed as requested. No external task is created or cancelled.
 
+## Exercise the example controls
+
+Run the real example's microphone and playback loop over a live socket.
+The benchmark supplies 20 ms frames in memory. It never opens a device.
+
+```sh
+python3 bench/socket_talk.py --fixtures /tmp/mixed-input --out live \
+  --url ws://127.0.0.1:19067/v1/realtime
+```
+
+The caller requests a count. The client ducks the first active reply
+for 300 ms, restores it, presses `x` and `l` at 6 s, and keeps sending
+the microphone including the spoken code word. At 11 s it leaves quiet
+mode and uses `/say What was the code word?` in place of the recorded
+question. The test checks the actual sample gain, local queue flush,
+silence until release, timed server receipts and resumed playback.
+`controls.json` reports queued and suppressed samples separately and
+whether the public reply mentions lobster. `played.wav` contains the
+frames written to the simulated speaker, including silence. A real device
+can have additional buffering after these writes.
+
 ## Playback
 
 ```sh
@@ -109,6 +148,38 @@ the new answer to check whether the correction worked.
 
 In `hold` and `stop`, quiet units begin at 6 s. Earlier PCM may still be
 playing. Only `stop` explicitly requests an interruption at that boundary.
+Neither replay clears local playback. Check `textless_on_release` for PCM
+before the first new text when listening ends. Forced quiet intervals are
+excluded from starvation even if the native turn resumes afterward.
+
+When a turn resumes across forced quiet, the same turn ID can cover
+both counting and a new answer about Paris. The report sets
+`overlap_turn_resumed` for this overlap and omits `stale_ms` and
+`new_sound_ms`. Use `last_sound_before_quiet_s` for the final signal
+from units **submitted before** quiet mode, which can still play after
+the boundary. `first_sound_after_quiet_s` is the first signal from units
+submitted after release. These are playback times on the caller's clock.
+They do not identify which words the model spoke.
+
+The three `count-*` cases use the same spoken correction at 8.25 s.
+`count-normal` leaves the decision to the model. `count-pause` and
+`count-cut` force quiet from 8 to 10 s, with an explicit interruption
+only in `count-cut`. `interrupt_processed_ms` runs from the targeted
+unit's nominal start to its processed receipt, including capture time.
+The cut command is scripted before the spoken correction. Only
+`socket_talk.py` measures what the example actually discards.
+
 Backlog measures receipt delay relative to each nominal input deadline
 and includes processing. These are client estimates. Only device recordings
 can establish actual microphone-to-ear latency.
+
+To hear the measured gaps with the caller on the same timeline, use a
+single-cycle paced replay. The existing renderer checks both PCM hashes.
+
+```sh
+ffmpeg -v error -f s16le -ar 24000 -ac 1 -i /tmp/mixed-input/correction/input.s16le -n caller.wav
+python3 bench/render.py --caller caller.wav --reply speech/correction.wav \
+  --timeline speech/correction.json --output correction.wav
+python3 bench/render.py --caller caller.wav --reply speech/correction.wav \
+  --timeline speech/correction.json --buffer-ms 150 --output buffered.wav
+```

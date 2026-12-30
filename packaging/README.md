@@ -21,7 +21,7 @@ against libomni in C++17 and presents a small separate interface to the
 Gufo module. Leave the build and prefix directories in place after install.
 
 ```bash
-git -C omni apply ../ext/packaging/{igpu,gufo-qwen4,diagnostics,tts-head}.patch
+git -C omni apply ../ext/packaging/{igpu,gufo-qwen4,diagnostics,tts-head,fc-listen,frame-reuse,reply-snapshot}.patch
 nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash ext/packaging/configure.sh
 nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash -ec '
   cmake -S ext/native -B native-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -51,6 +51,36 @@ In a disposable copy of the extension run
 `git -C ext apply -R packaging/enable-realtime.patch` before installation.
 This removes the socket registration and its flag, excludes its translation
 unit and uses API 0.3.138. Both transports use the native duplex engine.
+
+## Live images and functions
+
+The flake sets a default `OMNI_SLICE_CAP=9`. This is a ceiling.
+Only `--minicpmo-max-slices` requests extra detail. If launching with the SDK
+directly, set the same environment variable **before** starting Gufo.
+Upstream otherwise caps every explicit request at one.
+
+[frame-reuse.patch](frame-reuse.patch) keeps the last live image and
+vision features in the session encoder. It compares all decoded RGB bytes,
+dimensions and effective slice limit. It bypasses the vision encoder only
+for consecutive identical images up to 24 MiB decoded. Every frame still
+gets its own audio encoding, positions and prefill. Set
+`MCPMO_DISABLE_FRAME_REUSE=1` to compare with the original path.
+
+[fc-listen.patch](fc-listen.patch) adds quiet units to the function-calling
+path. It consumes inputs and closes the spoken slot with LISTEN. It defers
+unfinished work without generating a new private token. See the [tool
+tests](../bench/fc/README.md) for what the provider checks.
+
+[reply-snapshot.patch](reply-snapshot.patch) allows comparing an on-device
+checkpoint with libomni’s native host copy. Only a new speaking turn
+takes this snapshot. The [rollback test](../bench/cut/README.md) compares
+actual recovery. `MCPMO_DEVICE_SNAPSHOT=1` selects the candidate and
+`MCPMO_DEVICE_SNAPSHOT=0` selects the original path with timings.
+
+For the socket, the provider forwards assistant text while the speech
+worker is still running. Set `MCPMO_WAIT_FOR_PCM=1` to compare with
+waiting for speech before publishing text. The audio callback is drained
+before another unit even if the client cancels.
 
 ## Kernel selection
 

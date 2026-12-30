@@ -49,10 +49,12 @@ class TestControls(unittest.TestCase):
             self.assertIsNone(audio.before_packet())
         self.assertEqual(audio.before_packet(), dict(type="input_audio_buffer.annotate",
                          sample_start=RATE, listen_only=True, interrupt=True))
-        audio.processed(dict(sample_start=0))
+        audio.processed(dict(sample_start=0, sample_end=RATE))
         self.assertEqual(audio.interrupt_at, RATE)
-        with self.assertRaises(RuntimeError):
-            audio.processed(dict(sample_start=RATE, interrupt=False))
+        for _ in range(49):
+            audio.before_packet()
+        with self.assertRaisesRegex(RuntimeError, "did not confirm"):
+            audio.processed(dict(sample_start=RATE, sample_end=2 * RATE, interrupt=False))
 
     def test_legacy_controls(self):
         audio = Conversation(annotations=False)
@@ -64,6 +66,21 @@ class TestControls(unittest.TestCase):
         self.assertTrue(audio.ducked and audio.muted and audio.paused)
         self.assertEqual(audio.tick(SILENCE), (None, SILENCE))
         self.assertEqual(audio.position, 0)
+        audio.command("")
+        for _ in range(300):  # Legacy servers never send processed receipts.
+            self.assertIsNone(audio.before_packet())
+        self.assertEqual(audio.position, 6 * RATE)
+
+    def test_processed_clock_advances_through_silence(self):
+        audio = Conversation(text_output=True)
+        for second in range(12):
+            for _ in range(50):
+                self.assertIsNone(audio.before_packet())
+            audio.processed(dict(sample_start=second * RATE, sample_end=(second + 1) * RATE,
+                                 decision="listen"))
+        for end in (None, 12 * RATE, 13 * RATE, 14 * RATE):
+            with self.assertRaisesRegex(RuntimeError, "sample_end.*Reconnect"):
+                audio.processed(dict(sample_end=end))
 
     def test_duck_fades_without_skipping_audio_or_altering_mic(self):
         audio = Audio(duck_db=20)
@@ -146,6 +163,36 @@ class TestControls(unittest.TestCase):
 
 
 class LiveControls(unittest.IsolatedAsyncioTestCase):
+    async def test_stalled_receipts_stop_before_sending_more_audio(self):
+        audio = Conversation()
+        mic, ws = asyncio.StreamReader(), AsyncMock()
+        frames = [bytes([i]) * FRAME for i in range(251)]
+        mic.feed_data(b"".join(frames))
+        mic.feed_eof()
+        with self.assertRaisesRegex(RuntimeError, "Five seconds of microphone input.*Reconnect"):
+            await pump(ws, audio, mic, None)
+        self.assertEqual(audio.position, 5 * RATE)
+        sent = [base64.b64decode(json.loads(call.args[0])["audio"])
+                for call in ws.send.await_args_list]
+        self.assertEqual(sent, frames[:250])
+
+    async def test_failed_response_after_text_and_during_interrupt(self):
+        for interrupt in (False, True):
+            audio = Conversation()
+            ws = AsyncMock()
+            if interrupt:
+                audio.command("x")
+            failure = dict(status="failed", status_details=dict(error=dict(message="synthesis failed")))
+            ws.__aiter__.return_value = [
+                json.dumps(dict(type="response.done", response=dict(status="cancelled"))),
+                json.dumps(dict(type="response.output_audio_transcript.delta", delta="Early words")),
+                json.dumps(dict(type="response.done", response=failure)),
+            ]
+            with redirect_stdout(StringIO()) as out, self.assertRaisesRegex(
+                    RuntimeError, "Gufo response failed: synthesis failed"):
+                await receive(ws, audio)
+            self.assertEqual(out.getvalue(), "" if interrupt else "Early words")
+
     async def test_interrupt_last_packet_and_ignore_in_flight_output(self):
         audio = Conversation()
         for _ in range(49):
@@ -174,7 +221,7 @@ class LiveControls(unittest.IsolatedAsyncioTestCase):
 
         async def events():
             for event in (chunk(stale), text("old"), dict(type="input_audio_buffer.annotated"),
-                          chunk(stale), dict(type="input_audio_buffer.processed", sample_start=0,
+                          chunk(stale), dict(type="input_audio_buffer.processed", sample_start=0, sample_end=RATE,
                                              interrupt=True, listen_only=True, decision="listen"),
                           chunk(fresh), text("new")):
                 yield json.dumps(event)

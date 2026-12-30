@@ -7,9 +7,11 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 import socket_tools
+from socket_talk import Loopback, talk
 from render import buffered, immediate
 from socket_report import check_wav, schedule, summarize
 from timeline import Playback
@@ -94,6 +96,61 @@ class Fixtures(unittest.TestCase):
 
 
 class Replies(unittest.TestCase):
+    def test_explicit_cut_keeps_playout_separate_from_server_receipt(self):
+        units, chunks = [], []
+        for seq in range(1, 13):
+            tid = 2 if seq == 12 else 1
+            done = dict(turn_id=tid, decision="speak" if seq in (8, 12) else "listen",
+                        context_tokens=10*seq, turn_end=False)
+            unit = dict(seq=seq, listen=seq in (9, 10), processed=done,
+                        processed_s=seq+.4, interrupt=seq == 9)
+            if seq in (8, 12):
+                unit["reply"] = dict(text="Paris" if seq == 12 else "Five", samples=RATE)
+                chunks.append(dict(seq=seq, arrival_s=seq+.15, queue_s=0, samples=RATE,
+                                   sound_start_s=seq+.15, sound_end_s=seq+1.15))
+            units.append(unit)
+        units[8].update(caller_start_s=8.30, caller_end_s=9)
+        units[9].update(caller_start_s=9, caller_end_s=9.9)
+        summary = summarize(dict(case="count-cut", mode="audio", completed=True, paced=True,
+                                 units=units, chunks=chunks))
+        self.assertAlmostEqual(summary["interrupt_processed_ms"], 1400)
+        self.assertAlmostEqual(summary["old_sound_after_hold_ms"], 1150)
+        self.assertAlmostEqual(summary["stale_ms"], 850)
+        self.assertAlmostEqual(summary["new_sound_ms"], 2250)
+        self.assertEqual(summary["textless_on_release"], [])
+
+    def test_resumed_turn_can_change_subject_after_quiet(self):
+        units, chunks = [], []
+        spoken = {7: (7.48, "Ten"), 8: (8.48, "Eleven"),
+                  11: (11.44, "The capital"), 12: (12.52, " is Paris.")}
+        for seq in range(1, 13):
+            unit = dict(seq=seq, listen=seq in (9, 10),
+                        processed=dict(turn_id=1, decision="speak" if seq in spoken else "listen",
+                                       context_tokens=10*seq, turn_end=False))
+            if seq in spoken:
+                start, text = spoken[seq]
+                unit["reply"] = dict(text=text, samples=RATE)
+                chunks.append(dict(seq=seq, arrival_s=start, queue_s=0, samples=RATE,
+                                   sound_start_s=start, sound_end_s=start+1))
+            units.append(unit)
+        units[8].update(caller_start_s=8.26, caller_end_s=9)
+        units[10].update(caller_start_s=10, caller_end_s=10.89)
+        trace = dict(case="count-pause", mode="audio", completed=True, paced=True,
+                     units=units, chunks=chunks)
+        summary = summarize(trace)
+        self.assertTrue(summary["overlap_turn_resumed"])
+        self.assertNotIn("stale_ms", summary)
+        self.assertNotIn("new_sound_ms", summary)
+        self.assertAlmostEqual(summary["last_sound_before_quiet_s"], 9.48)
+        self.assertAlmostEqual(summary["first_sound_after_quiet_s"], 11.44)
+        # A later real stall in the resumed speech still counts.
+        self.assertAlmostEqual(summary["inserted_ms"], 80)
+        self.assertEqual([g["seq"] for g in summary["empty_within_turn"]], [12])
+        buffered = summarize(trace, 150)
+        self.assertTrue(buffered["overlap_turn_resumed"])
+        self.assertNotIn("stale_ms", buffered)
+        self.assertEqual(buffered["inserted_ms"], 0)
+
     def test_textless_release_is_separate_from_previously_queued_audio(self):
         units, chunks = [], []
         for seq in range(1, 14):
@@ -113,6 +170,12 @@ class Replies(unittest.TestCase):
         self.assertAlmostEqual(summary["old_sound_after_hold_ms"], 1400)
         self.assertEqual(summary["textless_on_release"], [12])
         self.assertEqual(summary["textless_signal_s"], [(12.4, 13.4)])
+        # Newer providers preserve the original turn ID on the resumed tail.
+        units[11]["processed"]["turn_id"] = 1
+        revised = summarize(dict(case="hold", mode="audio", completed=True, paced=True,
+                                 units=units, chunks=chunks))
+        self.assertAlmostEqual(revised["old_sound_after_hold_ms"], 1400)
+        self.assertEqual(revised["inserted_ms"], 0)
 
     def test_verify_wave_and_activity_offsets(self):
         pcm = SILENCE[:240] + b"\x00\x40" * 230 + SILENCE[:80]
@@ -277,6 +340,53 @@ class ScriptedSocket:
 
 
 class Transport(unittest.IsolatedAsyncioTestCase):
+    async def test_example_with_scripted_packets_and_a_late_old_reply(self):
+        frames = bytearray()
+        queue = asyncio.Queue()
+        tone = base64.b64encode(b"\x00\x40" * 28000).decode()
+
+        class Fake:
+            async def __aiter__(self):
+                while True:
+                    yield json.dumps(await queue.get())
+
+            async def send(self, message):
+                e = json.loads(message)
+                if e["type"] == "input_audio_buffer.clear":
+                    queue.put_nowait(dict(type="input_audio_buffer.cleared", sample_start=len(frames)//2))
+                    return
+                if e["type"] == "input_audio_buffer.annotate":
+                    if e.get("interrupt"):
+                        queue.put_nowait(dict(type="response.output_audio.delta", delta=tone))
+                        queue.put_nowait(dict(type="response.output_audio_transcript.delta", delta="old"))
+                    self.note = e
+                    return
+                frames.extend(base64.b64decode(e["audio"]))
+                seq, rest = divmod(len(frames), SECOND)
+                if rest:
+                    return
+                note = getattr(self, "note", {})
+                self.note = {}
+                queue.put_nowait(dict(type="input_audio_buffer.processed", seq=seq,
+                                       sample_start=(seq-1)*RATE, sample_end=seq*RATE,
+                                       listen_only=note.get("listen_only", False),
+                                       interrupt=note.get("interrupt", False),
+                                       text_accepted=note.get("text") == "What was the code word?",
+                                       decision="speak" if seq in (5, 12) else "listen"))
+                if seq in (5, 12):
+                    queue.put_nowait(dict(type="response.output_audio.delta", delta=tone))
+                    queue.put_nowait(dict(type="response.output_audio_transcript.delta",
+                                          delta="Five" if seq == 5 else "Lobster"))
+
+        io = Loopback(b"\x80\x20" * (14*RATE), talk.Conversation())
+        sleep = asyncio.sleep
+        with patch("socket_talk.asyncio.sleep", lambda _: sleep(0)):
+            await asyncio.wait_for(io.exercise(Fake()), 5)
+        self.assertEqual(frames, io.source)
+        self.assertEqual(io.report["after"], "Lobster")
+        self.assertEqual(io.report["suppressed_samples"], 28000)
+        self.assertEqual(io.played[6*SECOND:11*SECOND], SILENCE * 5)
+
     async def test_old_client_and_recovery(self):
         args = SimpleNamespace(mode="audio", no_vision=False, fast=True, cancel=False)
         for case in ("legacy", "reject"):

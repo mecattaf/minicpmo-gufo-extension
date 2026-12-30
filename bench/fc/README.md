@@ -69,6 +69,39 @@ The probe fails on protocol, correlation, fixture or PCM errors. Check the
 spoken words and their order separately. The text run keeps the same model
 and voice assets and sets the native function-calling audio flag to false.
 
+## Long tool sessions and reconnect
+
+[endurance.py](endurance.py) uses a dedicated loopback Gufo test server.
+Start it separately, using the same options as the quiet test below.
+Use `--context 32768` for the audio-only run. From the extension root, run
+
+```bash
+python3 bench/fc/endurance.py --url ws://127.0.0.1:19067/v1/realtime \
+  --fc-wav /tmp/mcpmo-work/fc-proof/frames/request.wav \
+  --fast --out /tmp/long-tool.json
+```
+
+The script sends the spoken Paris request, 900 seconds of forced listening
+and a typed Oslo request on one socket. Each request has a 24-second window.
+It injects a math question two units after a call, returns a synthetic
+forecast eight units after the call and checks that a duplicate is rejected.
+It never executes tools. It opens a fresh socket even after a failure, checks
+that a stale ID is rejected before the first call, repeats the Paris request
+and compares the first unit's context occupancy. Check `summary.answers` for
+the forecast match separately from the transaction checks.
+
+The default pace is one whole audio packet per second. `--fast` preserves
+the sample clock and skips waits. This measures capacity, with no simulation
+of playback. Use `--mode audio` for voice output. For mixed input, generate
+`python3 bench/mixed.py --long /tmp/fc-walk` and add
+`--fixtures /tmp/fc-walk` on a vision-enabled test server. This retains
+the walk's first 900 seconds of audio, typed notes and on-time pictures,
+with forced listening throughout. Pictures consume additional cache cells.
+
+To probe exhaustion, use a separate test run with `--context 8192`, a new
+output path and `--expect-full`. This requires an explicit `context_full`
+error and a successful fresh session. Other failures remain failures.
+
 ## Quiet observation on the Gufo socket
 
 [quiet.py](quiet.py) uses the real Realtime transport and the same synthetic

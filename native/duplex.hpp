@@ -29,6 +29,7 @@ struct Input {
     std::int64_t seq = 0; // 1-based. Zero selects the next unit automatically.
     std::string text;
     bool listen_only = false;
+    bool stream_text = false; // Return speaking units before the PCM callback.
     bool interrupt = false; // Discard pending speech before observing this unit.
     std::optional<std::int64_t> image_seq;
     std::vector<std::uint8_t> image;
@@ -47,6 +48,7 @@ struct Unit {
     std::vector<ToolCall> calls;
     bool speak = false;
     bool final = false;
+    bool audio_pending = false; // Call finish_audio before the next submission.
     std::string text;
     std::vector<float> pcm; // Mono, 24000 Hz
     std::int64_t seq = 0, frame_id = 0;
@@ -84,6 +86,7 @@ public:
     Unit step(const float *pcm, std::size_t count,
               const std::vector<std::uint8_t> &encoded_image = {}); // 16000 mono samples
     Unit submit(const float *pcm, std::size_t count, const Input &input);
+    void finish_audio(Unit &unit);
     bool cut_reply();
 private:
     struct Impl;

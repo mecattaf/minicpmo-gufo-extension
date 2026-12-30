@@ -55,6 +55,7 @@ class Conversation(Audio):
         self.text_output = text_output
         self.annotations = annotations
         self.position = 0
+        self.processed_end = 0
         self.annotated = self.interrupt_at = None
         self.observe = False
         self.words = ""
@@ -91,6 +92,9 @@ class Conversation(Audio):
     def before_packet(self):
         # Called only for a packet that will actually be sent. A hold freezes
         # this clock. Muting still sends every frame, filled with zeros.
+        if self.annotations and self.position - self.processed_end >= 5 * RATE:
+            raise RuntimeError("Five seconds of microphone input await processing. "
+                               "Reconnect to start a fresh conversation.")
         start = self.position // RATE * RATE
         self.position += FRAME // 2
         interrupt = self.interrupt_at == start
@@ -106,6 +110,12 @@ class Conversation(Audio):
         return note
 
     def processed(self, event):
+        # This client never clears the input buffer. Every completed second,
+        # even silence, must advance the exclusive end by exactly one unit.
+        end = event.get("sample_end")
+        if type(end) is not int or end != self.processed_end + RATE or end > self.position:
+            raise RuntimeError("Unexpected microphone sample_end. Reconnect to start a fresh conversation.")
+        self.processed_end = end
         if self.interrupt_at is None or event["sample_start"] < self.interrupt_at:
             return
         if (event["sample_start"] != self.interrupt_at or not event.get("interrupt")
@@ -135,7 +145,11 @@ async def receive(ws, audio):
         event = json.loads(message)
         if event["type"] == "error":
             raise RuntimeError(event["error"])
-        if event["type"] == "input_audio_buffer.processed":
+        if event["type"] == "response.done" and event["response"]["status"] == "failed":
+            details = event["response"].get("status_details") or {}
+            reason = (details.get("error") or {}).get("message") or "no error details"
+            raise RuntimeError(f"Gufo response failed: {reason}")
+        if audio.annotations and event["type"] == "input_audio_buffer.processed":
             audio.processed(event)
         if audio.interrupt_at is not None:
             continue
@@ -237,3 +251,5 @@ if __name__ == "__main__":
         asyncio.run(run(args))
     except KeyboardInterrupt:
         pass
+    except RuntimeError as error:
+        raise SystemExit(str(error)) from None
