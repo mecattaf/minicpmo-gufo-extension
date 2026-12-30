@@ -1,0 +1,95 @@
+{
+  "caller_last_active_s": 1.7,
+  "first_sound_s": 4.776882618627201,
+  "gap_ms": 3076.88,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 122.0,
+  "chunks": [
+    {
+      "arrival_s": 4.489715951960534,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 4.776882618627201,
+      "sound_end_s": 5.489715951960534
+    },
+    {
+      "arrival_s": 5.367719650967047,
+      "samples": 24000,
+      "queue_s": 0.12199630099348724,
+      "starved_s": 0,
+      "sound_start_s": 5.489715951960534,
+      "sound_end_s": 6.489715951960534
+    },
+    {
+      "arrival_s": 6.487384706968442,
+      "samples": 24000,
+      "queue_s": 0.0023312449920922518,
+      "starved_s": 0,
+      "sound_start_s": 6.489715951960534,
+      "sound_end_s": 7.489715951960534
+    },
+    {
+      "arrival_s": 7.37309082201682,
+      "samples": 24000,
+      "queue_s": 0.11662512994371355,
+      "starved_s": 0,
+      "sound_start_s": 7.489715951960534,
+      "sound_end_s": 8.489715951960534
+    },
+    {
+      "arrival_s": 8.411833917023614,
+      "samples": 24000,
+      "queue_s": 0.07788203493691981,
+      "starved_s": 0,
+      "sound_start_s": 8.4897576186272,
+      "sound_end_s": 9.489715951960534
+    },
+    {
+      "arrival_s": 9.391935511957854,
+      "samples": 27840,
+      "queue_s": 0.09778044000267982,
+      "starved_s": 0,
+      "sound_start_s": 9.489799285293866,
+      "sound_end_s": 10.481924285293868
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The capital of France is Paris. It's the country's largest city and sits on the Seine river.",
+  "responses": [
+    {
+      "done_s": 4.490437112050131,
+      "samples": 24000,
+      "transcript": " The capital of France is"
+    },
+    {
+      "done_s": 5.368008214980364,
+      "samples": 48000,
+      "transcript": " The capital of France is Paris."
+    },
+    {
+      "done_s": 6.487788358004764,
+      "samples": 72000,
+      "transcript": " The capital of France is Paris. It's the country's largest"
+    },
+    {
+      "done_s": 7.373391238041222,
+      "samples": 96000,
+      "transcript": " The capital of France is Paris. It's the country's largest city and"
+    },
+    {
+      "done_s": 8.41212814184837,
+      "samples": 120000,
+      "transcript": " The capital of France is Paris. It's the country's largest city and sits on the Seine"
+    },
+    {
+      "done_s": 9.392341507831588,
+      "samples": 147840,
+      "transcript": " The capital of France is Paris. It's the country's largest city and sits on the Seine river."
+    }
+  ],
+  "connect_to_ready_ms": 810.76,
+  "max_send_lag_ms": 2.38,
+  "input_sha256": "3dc3efecc9c29bad8a6ed5a4daa3cfec09c2a02ff8bd1059464398595c82ec5e",
+  "output_sha256": "be69719a89742b66991ae87b097711c22fa75c11057b582cdde966c9192fd0a7"
+}

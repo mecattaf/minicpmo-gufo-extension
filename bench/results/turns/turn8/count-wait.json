@@ -1,0 +1,134 @@
+{
+  "caller_last_active_s": 10.707333333333333,
+  "first_sound_s": 6.43703576344562,
+  "gap_ms": -4270.3,
+  "max_starved_ms": 2761.8,
+  "peak_queued_ms": 441.49,
+  "chunks": [
+    {
+      "arrival_s": 6.028202430112287,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 6.43703576344562,
+      "sound_end_s": 7.028202430112287
+    },
+    {
+      "arrival_s": 6.85434502013959,
+      "samples": 24000,
+      "queue_s": 0.1738574099726975,
+      "starved_s": 0,
+      "sound_start_s": 7.028202430112287,
+      "sound_end_s": 8.028202430112287
+    },
+    {
+      "arrival_s": 7.688144599087536,
+      "samples": 24000,
+      "queue_s": 0.34005783102475107,
+      "starved_s": 0,
+      "sound_start_s": 8.028202430112287,
+      "sound_end_s": 9.028202430112287
+    },
+    {
+      "arrival_s": 8.69618657999672,
+      "samples": 24000,
+      "queue_s": 0.33201585011556745,
+      "starved_s": 0,
+      "sound_start_s": 9.028202430112287,
+      "sound_end_s": 10.028202430112287
+    },
+    {
+      "arrival_s": 9.586717067053542,
+      "samples": 22080,
+      "queue_s": 0.44148536305874586,
+      "starved_s": 0,
+      "sound_start_s": 10.028202430112287,
+      "sound_end_s": 10.921202430112288
+    },
+    {
+      "arrival_s": 13.71000080392696,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 2.7617983738146723,
+      "sound_start_s": 14.198792470593625,
+      "sound_end_s": 14.71000080392696
+    },
+    {
+      "arrival_s": 14.570059796096757,
+      "samples": 24000,
+      "queue_s": 0.13994100783020258,
+      "starved_s": 0,
+      "sound_start_s": 14.71000080392696,
+      "sound_end_s": 15.71000080392696
+    },
+    {
+      "arrival_s": 15.670467898016796,
+      "samples": 24000,
+      "queue_s": 0.03953290591016412,
+      "starved_s": 0,
+      "sound_start_s": 15.71000080392696,
+      "sound_end_s": 16.71000080392696
+    },
+    {
+      "arrival_s": 16.59193147206679,
+      "samples": 23040,
+      "queue_s": 0.11806933186016977,
+      "starved_s": 0,
+      "sound_start_s": 16.71000080392696,
+      "sound_end_s": 17.492292470593625
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Understood, pausing here and awaiting your command.",
+  "responses": [
+    {
+      "done_s": 6.029281364986673,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.854804947040975,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 7.6883933080825955,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One, two, three, four,"
+    },
+    {
+      "done_s": 8.69644667999819,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.587151346029714,
+      "samples": 118080,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 13.71109102992341,
+      "samples": 142080,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Understood,"
+    },
+    {
+      "done_s": 14.570455342065543,
+      "samples": 166080,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Understood, pausing here and"
+    },
+    {
+      "done_s": 15.670824320055544,
+      "samples": 190080,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Understood, pausing here and awaiting your command."
+    },
+    {
+      "done_s": 16.592666899086908,
+      "samples": 213120,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Understood, pausing here and awaiting your command."
+    }
+  ],
+  "connect_to_ready_ms": 1.34,
+  "max_send_lag_ms": 1.53,
+  "input_sha256": "d8a0f698fa303c5ff5f77b1fe4861a26413f7ff68c7dae0297e7a2acdd7f1fa7",
+  "output_sha256": "fc4146a36d6b9602a31f94660a53a74a803e23c7f87ef55ba0fa8a0ce9fe9b91"
+}

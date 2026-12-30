@@ -1,0 +1,56 @@
+{
+  "caller_last_active_s": 1.7,
+  "first_sound_s": 4.813437199182188,
+  "gap_ms": 3113.44,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 191.07,
+  "chunks": [
+    {
+      "arrival_s": 4.524853865848854,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 4.813437199182188,
+      "sound_end_s": 5.524853865848854
+    },
+    {
+      "arrival_s": 5.402836238965392,
+      "samples": 24000,
+      "queue_s": 0.12201762688346207,
+      "starved_s": 0,
+      "sound_start_s": 5.524853865848854,
+      "sound_end_s": 6.524853865848854
+    },
+    {
+      "arrival_s": 6.333784039830789,
+      "samples": 13440,
+      "queue_s": 0.19106982601806521,
+      "starved_s": 0,
+      "sound_start_s": 6.524853865848854,
+      "sound_end_s": 6.929853865848854
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The capital of France is Paris.",
+  "responses": [
+    {
+      "done_s": 4.525366201996803,
+      "samples": 24000,
+      "transcript": " The capital of France is"
+    },
+    {
+      "done_s": 5.403069137828425,
+      "samples": 48000,
+      "transcript": " The capital of France is Paris."
+    },
+    {
+      "done_s": 6.334184294799343,
+      "samples": 61440,
+      "transcript": " The capital of France is Paris."
+    }
+  ],
+  "connect_to_ready_ms": 799.89,
+  "max_send_lag_ms": 1.65,
+  "input_sha256": "3dc3efecc9c29bad8a6ed5a4daa3cfec09c2a02ff8bd1059464398595c82ec5e",
+  "output_sha256": "76f0d1da8796ca944ec5c8f1b6af303ada64883bf344a6d4e41d7aa2612fb4b3"
+}

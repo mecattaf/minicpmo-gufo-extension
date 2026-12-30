@@ -1,0 +1,134 @@
+{
+  "caller_last_active_s": 1.7,
+  "first_sound_s": 3.8246833910588176,
+  "gap_ms": 2124.68,
+  "max_starved_ms": 17.12,
+  "peak_queued_ms": 57.35,
+  "chunks": [
+    {
+      "arrival_s": 3.4158083910588175,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 3.8246833910588176,
+      "sound_end_s": 4.4158083910588175
+    },
+    {
+      "arrival_s": 4.40361543209292,
+      "samples": 24000,
+      "queue_s": 0.01219295896589756,
+      "starved_s": 0,
+      "sound_start_s": 4.4158083910588175,
+      "sound_end_s": 5.4158083910588175
+    },
+    {
+      "arrival_s": 5.369361824123189,
+      "samples": 24000,
+      "queue_s": 0.04644656693562865,
+      "starved_s": 0,
+      "sound_start_s": 5.415850057725484,
+      "sound_end_s": 6.4158083910588175
+    },
+    {
+      "arrival_s": 6.432932674186304,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.017124283127486706,
+      "sound_start_s": 6.432932674186304,
+      "sound_end_s": 7.432932674186304
+    },
+    {
+      "arrival_s": 7.404065544018522,
+      "samples": 24000,
+      "queue_s": 0.028867130167782307,
+      "starved_s": 0,
+      "sound_start_s": 7.4329743408529705,
+      "sound_end_s": 8.322307674186304
+    },
+    {
+      "arrival_s": 8.419961424078792,
+      "samples": 24000,
+      "queue_s": 0.012971250107511878,
+      "starved_s": 0,
+      "sound_start_s": 8.885682674186304,
+      "sound_end_s": 9.432932674186304
+    },
+    {
+      "arrival_s": 9.401958080008626,
+      "samples": 24000,
+      "queue_s": 0.030974594177678227,
+      "starved_s": 0,
+      "sound_start_s": 9.432932674186304,
+      "sound_end_s": 10.432932674186304
+    },
+    {
+      "arrival_s": 10.38331333710812,
+      "samples": 24000,
+      "queue_s": 0.04961933707818389,
+      "starved_s": 0,
+      "sound_start_s": 10.432932674186304,
+      "sound_end_s": 11.395432674186305
+    },
+    {
+      "arrival_s": 11.375586172100157,
+      "samples": 24000,
+      "queue_s": 0.057346502086147666,
+      "starved_s": 0,
+      "sound_start_s": 11.469766007519638,
+      "sound_end_s": 12.432932674186304
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The capital of France is Paris, often nicknamed the City of Light. It's located in the north-central part of the country along the Seine River and",
+  "responses": [
+    {
+      "done_s": 3.416427268180996,
+      "samples": 24000,
+      "transcript": " The capital of"
+    },
+    {
+      "done_s": 4.403843412175775,
+      "samples": 48000,
+      "transcript": " The capital of France is Paris,"
+    },
+    {
+      "done_s": 5.36965080909431,
+      "samples": 72000,
+      "transcript": " The capital of France is Paris, often nicknamed"
+    },
+    {
+      "done_s": 6.433358728187159,
+      "samples": 96000,
+      "transcript": " The capital of France is Paris, often nicknamed the City of"
+    },
+    {
+      "done_s": 7.404911710182205,
+      "samples": 120000,
+      "transcript": " The capital of France is Paris, often nicknamed the City of Light. It's"
+    },
+    {
+      "done_s": 8.420782261993736,
+      "samples": 144000,
+      "transcript": " The capital of France is Paris, often nicknamed the City of Light. It's located in the north-central"
+    },
+    {
+      "done_s": 9.402458884986117,
+      "samples": 168000,
+      "transcript": " The capital of France is Paris, often nicknamed the City of Light. It's located in the north-central part of the country"
+    },
+    {
+      "done_s": 10.383594988146797,
+      "samples": 192000,
+      "transcript": " The capital of France is Paris, often nicknamed the City of Light. It's located in the north-central part of the country along the Seine"
+    },
+    {
+      "done_s": 11.375851653050631,
+      "samples": 216000,
+      "transcript": " The capital of France is Paris, often nicknamed the City of Light. It's located in the north-central part of the country along the Seine River and"
+    }
+  ],
+  "connect_to_ready_ms": 806.12,
+  "max_send_lag_ms": 2.01,
+  "input_sha256": "3dc3efecc9c29bad8a6ed5a4daa3cfec09c2a02ff8bd1059464398595c82ec5e",
+  "output_sha256": "15b5abe66361a35b702eefc087dbff38984248f9c810e16d6eb4ae27dd974b60"
+}

@@ -1,0 +1,121 @@
+{
+  "caller_last_active_s": 10.707333333333333,
+  "first_sound_s": 5.845417910297711,
+  "gap_ms": -4861.92,
+  "max_starved_ms": 4176.88,
+  "peak_queued_ms": 227.45,
+  "chunks": [
+    {
+      "arrival_s": 5.436584576964378,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.845417910297711,
+      "sound_end_s": 6.436584576964378
+    },
+    {
+      "arrival_s": 6.53597145806998,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.09938688110560179,
+      "sound_start_s": 6.53597145806998,
+      "sound_end_s": 7.53597145806998
+    },
+    {
+      "arrival_s": 7.407319366000593,
+      "samples": 24000,
+      "queue_s": 0.12865209206938744,
+      "starved_s": 0,
+      "sound_start_s": 7.53597145806998,
+      "sound_end_s": 8.388554791403314
+    },
+    {
+      "arrival_s": 8.401516752084717,
+      "samples": 24000,
+      "queue_s": 0.134454705985263,
+      "starved_s": 0,
+      "sound_start_s": 8.658138124736647,
+      "sound_end_s": 9.185013124736647
+    },
+    {
+      "arrival_s": 9.308522755047306,
+      "samples": 18240,
+      "queue_s": 0.22744870302267373,
+      "starved_s": 0,
+      "sound_start_s": 9.56284645806998,
+      "sound_end_s": 10.29034645806998
+    },
+    {
+      "arrival_s": 14.472853214014322,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 4.176881755944342,
+      "sound_start_s": 14.801436547347654,
+      "sound_end_s": 15.472853214014322
+    },
+    {
+      "arrival_s": 15.445802588947117,
+      "samples": 24000,
+      "queue_s": 0.027050625067204237,
+      "starved_s": 0,
+      "sound_start_s": 15.472853214014322,
+      "sound_end_s": 16.47276988068099
+    },
+    {
+      "arrival_s": 16.51009542797692,
+      "samples": 30720,
+      "queue_s": 0.0,
+      "starved_s": 0.037242213962599635,
+      "sound_start_s": 16.510178761310254,
+      "sound_end_s": 17.78372042797692
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here for your signal.",
+  "responses": [
+    {
+      "done_s": 5.437452843878418,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.53622290189378,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you clearly."
+    },
+    {
+      "done_s": 7.407758112996817,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you clearly. One,"
+    },
+    {
+      "done_s": 8.40220251493156,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you clearly. One, two,"
+    },
+    {
+      "done_s": 9.308753449935466,
+      "samples": 114240,
+      "transcript": " Hello, I can hear you clearly. One, two,"
+    },
+    {
+      "done_s": 14.473604199942201,
+      "samples": 138240,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will"
+    },
+    {
+      "done_s": 15.44620137102902,
+      "samples": 162240,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here for your"
+    },
+    {
+      "done_s": 16.510360558051616,
+      "samples": 192960,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here for your signal."
+    }
+  ],
+  "connect_to_ready_ms": 804.26,
+  "max_send_lag_ms": 2.67,
+  "input_sha256": "d8a0f698fa303c5ff5f77b1fe4861a26413f7ff68c7dae0297e7a2acdd7f1fa7",
+  "output_sha256": "f7a0ad106071925912bd21f0fec3ce9bd9caff14698e1ac1b49b5a16bc1e3120"
+}

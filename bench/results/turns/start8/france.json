@@ -1,0 +1,121 @@
+{
+  "caller_last_active_s": 1.7,
+  "first_sound_s": 3.9471388522901885,
+  "gap_ms": 2247.14,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 245.54,
+  "chunks": [
+    {
+      "arrival_s": 3.538555518956855,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 3.9471388522901885,
+      "sound_end_s": 4.538555518956855
+    },
+    {
+      "arrival_s": 4.475778539897874,
+      "samples": 24000,
+      "queue_s": 0.06277697905898094,
+      "starved_s": 0,
+      "sound_start_s": 4.538555518956855,
+      "sound_end_s": 5.538513852290189
+    },
+    {
+      "arrival_s": 5.406842737924308,
+      "samples": 24000,
+      "queue_s": 0.13171278103254735,
+      "starved_s": 0,
+      "sound_start_s": 5.538638852290188,
+      "sound_end_s": 6.538055518956855
+    },
+    {
+      "arrival_s": 6.497516583884135,
+      "samples": 24000,
+      "queue_s": 0.04103893507272005,
+      "starved_s": 0,
+      "sound_start_s": 6.538597185623521,
+      "sound_end_s": 7.538555518956855
+    },
+    {
+      "arrival_s": 7.427145024994388,
+      "samples": 24000,
+      "queue_s": 0.11141049396246672,
+      "starved_s": 0,
+      "sound_start_s": 7.538555518956855,
+      "sound_end_s": 8.489972185623522
+    },
+    {
+      "arrival_s": 8.422514935955405,
+      "samples": 24000,
+      "queue_s": 0.1160405830014497,
+      "starved_s": 0,
+      "sound_start_s": 8.549472185623522,
+      "sound_end_s": 9.538555518956855
+    },
+    {
+      "arrival_s": 9.447943257866427,
+      "samples": 24000,
+      "queue_s": 0.09061226109042764,
+      "starved_s": 0,
+      "sound_start_s": 9.538555518956855,
+      "sound_end_s": 10.538555518956855
+    },
+    {
+      "arrival_s": 10.29301989893429,
+      "samples": 13440,
+      "queue_s": 0.24553562002256513,
+      "starved_s": 0,
+      "sound_start_s": 10.538555518956855,
+      "sound_end_s": 10.907930518956855
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The capital of France is Paris, often called the City of Light and home to landmarks like the Eiffel Tower.",
+  "responses": [
+    {
+      "done_s": 3.5391952549107373,
+      "samples": 24000,
+      "transcript": " The capital of"
+    },
+    {
+      "done_s": 4.4760136739350855,
+      "samples": 48000,
+      "transcript": " The capital of France is Paris,"
+    },
+    {
+      "done_s": 5.407117896946147,
+      "samples": 72000,
+      "transcript": " The capital of France is Paris, often called"
+    },
+    {
+      "done_s": 6.497736879857257,
+      "samples": 96000,
+      "transcript": " The capital of France is Paris, often called the City of Light"
+    },
+    {
+      "done_s": 7.427630730904639,
+      "samples": 120000,
+      "transcript": " The capital of France is Paris, often called the City of Light and home to"
+    },
+    {
+      "done_s": 8.422864143969491,
+      "samples": 144000,
+      "transcript": " The capital of France is Paris, often called the City of Light and home to landmarks like the"
+    },
+    {
+      "done_s": 9.448291343869641,
+      "samples": 168000,
+      "transcript": " The capital of France is Paris, often called the City of Light and home to landmarks like the Eiffel Tower."
+    },
+    {
+      "done_s": 10.29357817186974,
+      "samples": 181440,
+      "transcript": " The capital of France is Paris, often called the City of Light and home to landmarks like the Eiffel Tower."
+    }
+  ],
+  "connect_to_ready_ms": 1.98,
+  "max_send_lag_ms": 1.88,
+  "input_sha256": "3dc3efecc9c29bad8a6ed5a4daa3cfec09c2a02ff8bd1059464398595c82ec5e",
+  "output_sha256": "04bac761f4905563b5099e828a08c0fbbdb84f884f0c8711e1512764e406a076"
+}

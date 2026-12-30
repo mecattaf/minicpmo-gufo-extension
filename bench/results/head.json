@@ -1,0 +1,362 @@
+[
+  {
+    "quant": "Q4_K_M",
+    "path": "scalar",
+    "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "84a963f48229404c61b6664efae2d470dc8444af29883ea91bdce12406db7945",
+    "units": 13,
+    "speaking_units": 9,
+    "talker_ms": [
+      140.8,
+      144.7,
+      156.6,
+      169.6,
+      195.1,
+      170.2,
+      169.5,
+      170.0,
+      173.3
+    ],
+    "speech_unit_ms": [
+      440.388,
+      452.311,
+      434.153,
+      452.235,
+      508.672,
+      447.521,
+      447.27,
+      447.892,
+      547.131
+    ],
+    "decode_tokens": 30,
+    "decode_ms": 552.503
+  },
+  {
+    "quant": "Q4_K_M",
+    "path": "vector",
+    "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "84a963f48229404c61b6664efae2d470dc8444af29883ea91bdce12406db7945",
+    "units": 13,
+    "speaking_units": 9,
+    "talker_ms": [
+      89.7,
+      86.9,
+      85.0,
+      85.1,
+      108.3,
+      85.4,
+      85.2,
+      85.1,
+      89.2
+    ],
+    "speech_unit_ms": [
+      391.292,
+      398.921,
+      365.244,
+      366.509,
+      420.495,
+      362.471,
+      364.153,
+      361.775,
+      462.217
+    ],
+    "decode_tokens": 30,
+    "decode_ms": 561.277
+  },
+  {
+    "quant": "Q4_K_M",
+    "path": "vector",
+    "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "84a963f48229404c61b6664efae2d470dc8444af29883ea91bdce12406db7945",
+    "units": 13,
+    "speaking_units": 9,
+    "talker_ms": [
+      90.0,
+      86.7,
+      84.9,
+      84.8,
+      108.0,
+      85.3,
+      85.2,
+      85.0,
+      89.1
+    ],
+    "speech_unit_ms": [
+      391.587,
+      396.954,
+      363.959,
+      365.375,
+      421.203,
+      363.237,
+      362.796,
+      361.467,
+      462.959
+    ],
+    "decode_tokens": 30,
+    "decode_ms": 554.411
+  },
+  {
+    "quant": "Q4_K_M",
+    "path": "scalar",
+    "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "84a963f48229404c61b6664efae2d470dc8444af29883ea91bdce12406db7945",
+    "units": 13,
+    "speaking_units": 9,
+    "talker_ms": [
+      140.5,
+      145.0,
+      145.7,
+      169.7,
+      193.9,
+      170.1,
+      169.7,
+      170.2,
+      174.1
+    ],
+    "speech_unit_ms": [
+      443.262,
+      452.323,
+      423.427,
+      451.817,
+      508.099,
+      447.785,
+      449.678,
+      448.139,
+      548.743
+    ],
+    "decode_tokens": 30,
+    "decode_ms": 556.139
+  },
+  {
+    "quant": "Q8_0",
+    "path": "vector",
+    "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "4e5ca45d39f7c65e2d2e6b2bf9c41deffc2d8fa9fae901e4ad47139e7981391c",
+    "units": 10,
+    "speaking_units": 6,
+    "talker_ms": [
+      107.8,
+      104.1,
+      97.5,
+      89.6,
+      85.1,
+      60.9
+    ],
+    "speech_unit_ms": [
+      457.809,
+      555.153,
+      501.879,
+      498.993,
+      492.227,
+      343.417
+    ],
+    "decode_tokens": 34,
+    "decode_ms": 795.264
+  },
+  {
+    "quant": "Q8_0",
+    "path": "scalar",
+    "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "4e5ca45d39f7c65e2d2e6b2bf9c41deffc2d8fa9fae901e4ad47139e7981391c",
+    "units": 10,
+    "speaking_units": 6,
+    "talker_ms": [
+      165.6,
+      165.2,
+      163.3,
+      293.9,
+      178.6,
+      116.1
+    ],
+    "speech_unit_ms": [
+      617.608,
+      635.295,
+      585.671,
+      751.303,
+      585.545,
+      396.419
+    ],
+    "decode_tokens": 34,
+    "decode_ms": 860.164
+  },
+  {
+    "quant": "Q4_K_M",
+    "path": "scalar",
+    "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "84a963f48229404c61b6664efae2d470dc8444af29883ea91bdce12406db7945",
+    "units": 13,
+    "speaking_units": 9,
+    "talker_ms": [
+      164.5,
+      143.9,
+      249.0,
+      157.6,
+      181.7,
+      157.0,
+      170.1,
+      169.1,
+      173.9
+    ],
+    "speech_unit_ms": [
+      581.51,
+      453.411,
+      649.144,
+      464.832,
+      508.887,
+      436.82,
+      449.207,
+      447.54,
+      548.36
+    ],
+    "decode_tokens": 30,
+    "decode_ms": 643.667
+  },
+  {
+    "quant": "Q4_K_M",
+    "path": "vector",
+    "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "84a963f48229404c61b6664efae2d470dc8444af29883ea91bdce12406db7945",
+    "units": 13,
+    "speaking_units": 9,
+    "talker_ms": [
+      88.6,
+      86.7,
+      85.0,
+      84.9,
+      110.5,
+      84.9,
+      85.1,
+      85.2,
+      89.1
+    ],
+    "speech_unit_ms": [
+      390.538,
+      392.565,
+      364.46,
+      365.967,
+      422.886,
+      362.499,
+      362.271,
+      361.921,
+      463.71
+    ],
+    "decode_tokens": 30,
+    "decode_ms": 556.571
+  },
+  {
+    "quant": "Q4_K_M",
+    "path": "vector",
+    "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "84a963f48229404c61b6664efae2d470dc8444af29883ea91bdce12406db7945",
+    "units": 13,
+    "speaking_units": 9,
+    "talker_ms": [
+      89.8,
+      87.0,
+      84.8,
+      85.2,
+      110.8,
+      85.5,
+      85.1,
+      85.0,
+      89.4
+    ],
+    "speech_unit_ms": [
+      394.779,
+      392.175,
+      366.117,
+      368.852,
+      424.176,
+      362.874,
+      364.164,
+      362.401,
+      462.598
+    ],
+    "decode_tokens": 30,
+    "decode_ms": 554.831
+  },
+  {
+    "quant": "Q4_K_M",
+    "path": "scalar",
+    "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "84a963f48229404c61b6664efae2d470dc8444af29883ea91bdce12406db7945",
+    "units": 13,
+    "speaking_units": 9,
+    "talker_ms": [
+      137.7,
+      145.4,
+      140.0,
+      141.4,
+      160.3,
+      147.4,
+      147.0,
+      141.0,
+      148.0
+    ],
+    "speech_unit_ms": [
+      447.142,
+      455.551,
+      418.052,
+      422.106,
+      470.357,
+      437.485,
+      435.161,
+      427.532,
+      533.301
+    ],
+    "decode_tokens": 30,
+    "decode_ms": 559.674
+  },
+  {
+    "quant": "Q8_0",
+    "path": "scalar",
+    "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "4e5ca45d39f7c65e2d2e6b2bf9c41deffc2d8fa9fae901e4ad47139e7981391c",
+    "units": 10,
+    "speaking_units": 6,
+    "talker_ms": [
+      139.1,
+      157.4,
+      182.3,
+      174.5,
+      169.5,
+      115.7
+    ],
+    "speech_unit_ms": [
+      478.411,
+      713.655,
+      589.036,
+      584.516,
+      577.719,
+      397.401
+    ],
+    "decode_tokens": 34,
+    "decode_ms": 795.921
+  },
+  {
+    "quant": "Q8_0",
+    "path": "vector",
+    "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_sha256": "4e5ca45d39f7c65e2d2e6b2bf9c41deffc2d8fa9fae901e4ad47139e7981391c",
+    "units": 10,
+    "speaking_units": 6,
+    "talker_ms": [
+      96.7,
+      104.1,
+      100.5,
+      91.4,
+      87.2,
+      62.0
+    ],
+    "speech_unit_ms": [
+      442.254,
+      641.481,
+      506.604,
+      502.016,
+      496.308,
+      342.206
+    ],
+    "decode_tokens": 34,
+    "decode_ms": 796.55
+  }
+]

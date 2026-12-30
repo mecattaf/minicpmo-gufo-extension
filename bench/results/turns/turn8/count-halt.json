@@ -1,0 +1,134 @@
+{
+  "caller_last_active_s": 8.495375,
+  "first_sound_s": 5.884203101550539,
+  "gap_ms": -2611.17,
+  "max_starved_ms": 1081.33,
+  "peak_queued_ms": 222.56,
+  "chunks": [
+    {
+      "arrival_s": 5.475369768217206,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.884203101550539,
+      "sound_end_s": 6.475369768217206
+    },
+    {
+      "arrival_s": 6.562311987159774,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.0869422189425677,
+      "sound_start_s": 6.562311987159774,
+      "sound_end_s": 7.562311987159774
+    },
+    {
+      "arrival_s": 7.499337224056944,
+      "samples": 24000,
+      "queue_s": 0.06297476310282946,
+      "starved_s": 0,
+      "sound_start_s": 7.562311987159774,
+      "sound_end_s": 8.562311987159774
+    },
+    {
+      "arrival_s": 8.508182413177565,
+      "samples": 24000,
+      "queue_s": 0.05412957398220897,
+      "starved_s": 0,
+      "sound_start_s": 8.562311987159774,
+      "sound_end_s": 9.562311987159774
+    },
+    {
+      "arrival_s": 9.339748459169641,
+      "samples": 20160,
+      "queue_s": 0.22256352799013257,
+      "starved_s": 0,
+      "sound_start_s": 9.562311987159774,
+      "sound_end_s": 10.39547865382644
+    },
+    {
+      "arrival_s": 11.483637981116772,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 1.0813259939569981,
+      "sound_start_s": 12.030637981116772,
+      "sound_end_s": 12.47092964778344
+    },
+    {
+      "arrival_s": 12.421131251147017,
+      "samples": 24000,
+      "queue_s": 0.06250672996975482,
+      "starved_s": 0,
+      "sound_start_s": 12.503054647783438,
+      "sound_end_s": 13.478971314450105
+    },
+    {
+      "arrival_s": 13.494446201017126,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.010808219900354743,
+      "sound_start_s": 13.583362867683793,
+      "sound_end_s": 14.494446201017126
+    },
+    {
+      "arrival_s": 14.346230867085978,
+      "samples": 22080,
+      "queue_s": 0.14821533393114805,
+      "starved_s": 0,
+      "sound_start_s": 14.494446201017126,
+      "sound_end_s": 15.188112867683794
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Got it, stopping there. So, what else is on your mind?",
+  "responses": [
+    {
+      "done_s": 5.47593554505147,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.562756355153397,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 7.499624295160174,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One, two, three, four,"
+    },
+    {
+      "done_s": 8.508491947082803,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.340026513207704,
+      "samples": 116160,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 11.484445975162089,
+      "samples": 140160,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Got it, stopping there."
+    },
+    {
+      "done_s": 12.421762832207605,
+      "samples": 164160,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Got it, stopping there. So, what"
+    },
+    {
+      "done_s": 13.494842288084328,
+      "samples": 188160,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Got it, stopping there. So, what else is on your mind?"
+    },
+    {
+      "done_s": 14.346739747095853,
+      "samples": 210240,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, Got it, stopping there. So, what else is on your mind?"
+    }
+  ],
+  "connect_to_ready_ms": 830.43,
+  "max_send_lag_ms": 2.44,
+  "input_sha256": "225eeb83098a99f3e916a706584c818e53e0c47cd9253ef641a27852ee0f3469",
+  "output_sha256": "53b218ec27a1b0db0e62dc2fe4236962bc06a69f87bf8aa30fba978a26e3608f"
+}

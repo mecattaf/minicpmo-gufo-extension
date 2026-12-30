@@ -1,0 +1,95 @@
+{
+  "caller_last_active_s": 2.755375,
+  "first_sound_s": 4.88819150914376,
+  "gap_ms": 2132.82,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 92.93,
+  "chunks": [
+    {
+      "arrival_s": 4.4796081758104265,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 4.88819150914376,
+      "sound_end_s": 5.4796081758104265
+    },
+    {
+      "arrival_s": 5.471465728012845,
+      "samples": 24000,
+      "queue_s": 0.008142447797581553,
+      "starved_s": 0,
+      "sound_start_s": 5.4796081758104265,
+      "sound_end_s": 6.4796081758104265
+    },
+    {
+      "arrival_s": 6.423428823938593,
+      "samples": 24000,
+      "queue_s": 0.056179351871833205,
+      "starved_s": 0,
+      "sound_start_s": 6.4796081758104265,
+      "sound_end_s": 7.47956650914376
+    },
+    {
+      "arrival_s": 7.404884619871154,
+      "samples": 24000,
+      "queue_s": 0.07472355593927205,
+      "starved_s": 0,
+      "sound_start_s": 7.479733175810426,
+      "sound_end_s": 8.479608175810426
+    },
+    {
+      "arrival_s": 8.478291525971144,
+      "samples": 24000,
+      "queue_s": 0.0013166498392820358,
+      "starved_s": 0,
+      "sound_start_s": 8.479608175810426,
+      "sound_end_s": 9.479608175810426
+    },
+    {
+      "arrival_s": 9.386673622997478,
+      "samples": 27840,
+      "queue_s": 0.09293455281294882,
+      "starved_s": 0,
+      "sound_start_s": 9.479608175810426,
+      "sound_end_s": 10.458358175810426
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth.",
+  "responses": [
+    {
+      "done_s": 4.480304769938812,
+      "samples": 24000,
+      "transcript": " The first three planets"
+    },
+    {
+      "done_s": 5.47182695986703,
+      "samples": 48000,
+      "transcript": " The first three planets in order from the Sun"
+    },
+    {
+      "done_s": 6.4237287698779255,
+      "samples": 72000,
+      "transcript": " The first three planets in order from the Sun are"
+    },
+    {
+      "done_s": 7.405099655967206,
+      "samples": 96000,
+      "transcript": " The first three planets in order from the Sun are Mercury,"
+    },
+    {
+      "done_s": 8.478579769842327,
+      "samples": 120000,
+      "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth."
+    },
+    {
+      "done_s": 9.387142727850005,
+      "samples": 147840,
+      "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth."
+    }
+  ],
+  "connect_to_ready_ms": 801.28,
+  "max_send_lag_ms": 1.73,
+  "input_sha256": "63f0ebe6adb84f90decad476fb1a6f1a355e41820734423979a0fd85a68b9f94",
+  "output_sha256": "aebd29925d0a81161b28680b2fc952c55f6db218575547b10360e3ad3742c9d0"
+}

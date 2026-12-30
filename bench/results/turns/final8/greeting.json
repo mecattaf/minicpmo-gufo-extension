@@ -1,0 +1,56 @@
+{
+  "caller_last_active_s": 0.4995833333333333,
+  "first_sound_s": 4.837958944416916,
+  "gap_ms": 4338.38,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 214.15,
+  "chunks": [
+    {
+      "arrival_s": 4.549125611083582,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 4.837958944416916,
+      "sound_end_s": 5.549125611083582
+    },
+    {
+      "arrival_s": 5.494414558168501,
+      "samples": 24000,
+      "queue_s": 0.05471105291508138,
+      "starved_s": 0,
+      "sound_start_s": 5.549125611083582,
+      "sound_end_s": 6.549125611083582
+    },
+    {
+      "arrival_s": 6.334973335033283,
+      "samples": 13440,
+      "queue_s": 0.2141522760502994,
+      "starved_s": 0,
+      "sound_start_s": 6.549125611083582,
+      "sound_end_s": 7.008667277750249
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hey, I'm here. What's on your mind?",
+  "responses": [
+    {
+      "done_s": 4.5496496490668505,
+      "samples": 24000,
+      "transcript": " Hey, I'm here."
+    },
+    {
+      "done_s": 5.494786189170554,
+      "samples": 48000,
+      "transcript": " Hey, I'm here. What's on your mind?"
+    },
+    {
+      "done_s": 6.335253223078325,
+      "samples": 61440,
+      "transcript": " Hey, I'm here. What's on your mind?"
+    }
+  ],
+  "connect_to_ready_ms": 798.15,
+  "max_send_lag_ms": 1.88,
+  "input_sha256": "85de55373dee2077e24d940ecab0224e3c700ccefe79bfa1a20e1420a5cb30c3",
+  "output_sha256": "d95fb93519de6a2c8ca9854aeb16a9794e35afb25f892a26f4aeb8bb6d838e13"
+}

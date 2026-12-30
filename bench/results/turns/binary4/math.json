@@ -1,0 +1,56 @@
+{
+  "caller_last_active_s": 0.8629583333333334,
+  "first_sound_s": 2.8667557662532976,
+  "gap_ms": 2003.8,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 185.4,
+  "chunks": [
+    {
+      "arrival_s": 2.538172432919964,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 2.8667557662532976,
+      "sound_end_s": 3.538047432919964
+    },
+    {
+      "arrival_s": 3.431067833909765,
+      "samples": 24000,
+      "queue_s": 0.10710459901019931,
+      "starved_s": 0,
+      "sound_start_s": 3.539547432919964,
+      "sound_end_s": 4.538172432919964
+    },
+    {
+      "arrival_s": 4.352770562050864,
+      "samples": 23040,
+      "queue_s": 0.1854018708691001,
+      "starved_s": 0,
+      "sound_start_s": 4.538172432919964,
+      "sound_end_s": 5.4837140995866305
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Four. That's a good solid answer to start the day.",
+  "responses": [
+    {
+      "done_s": 2.5386681279633194,
+      "samples": 24000,
+      "transcript": " Four. That's a good"
+    },
+    {
+      "done_s": 3.4312952030450106,
+      "samples": 48000,
+      "transcript": " Four. That's a good solid answer to start the"
+    },
+    {
+      "done_s": 4.353072280995548,
+      "samples": 71040,
+      "transcript": " Four. That's a good solid answer to start the day."
+    }
+  ],
+  "connect_to_ready_ms": 1.88,
+  "max_send_lag_ms": 1.7,
+  "input_sha256": "3a61037b17d65608891e3ef15e9b2fcf04920d78605892540a831b7d5a635732",
+  "output_sha256": "3ab3bdb20a64be486882d655547db82c0ec6066cf46420111d8a7850f877085e"
+}

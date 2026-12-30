@@ -1,0 +1,82 @@
+{
+  "caller_last_active_s": 0.8629583333333334,
+  "first_sound_s": 2.827555226357033,
+  "gap_ms": 1964.6,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 273.28,
+  "chunks": [
+    {
+      "arrival_s": 2.5389718930236995,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 2.827555226357033,
+      "sound_end_s": 3.3434718930236995
+    },
+    {
+      "arrival_s": 3.4698693070095032,
+      "samples": 24000,
+      "queue_s": 0.06910258601419628,
+      "starved_s": 0,
+      "sound_start_s": 3.578305226357033,
+      "sound_end_s": 4.538930226357033
+    },
+    {
+      "arrival_s": 4.423741290112957,
+      "samples": 24000,
+      "queue_s": 0.11523060291074216,
+      "starved_s": 0,
+      "sound_start_s": 4.539013559690366,
+      "sound_end_s": 5.5389718930236995
+    },
+    {
+      "arrival_s": 5.473436470143497,
+      "samples": 24000,
+      "queue_s": 0.06553542288020253,
+      "starved_s": 0,
+      "sound_start_s": 5.5389718930236995,
+      "sound_end_s": 6.5389718930236995
+    },
+    {
+      "arrival_s": 6.265696542104706,
+      "samples": 11520,
+      "queue_s": 0.27327535091899335,
+      "starved_s": 0,
+      "sound_start_s": 6.5389718930236995,
+      "sound_end_s": 6.843180226357033
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Four. That's a classic for a reason, pretty much everyone learns it first.",
+  "responses": [
+    {
+      "done_s": 2.539626057026908,
+      "samples": 24000,
+      "transcript": " Four. That's a classic"
+    },
+    {
+      "done_s": 3.470095884054899,
+      "samples": 48000,
+      "transcript": " Four. That's a classic for a reason, pretty"
+    },
+    {
+      "done_s": 4.4240839059930295,
+      "samples": 72000,
+      "transcript": " Four. That's a classic for a reason, pretty much everyone learns"
+    },
+    {
+      "done_s": 5.47365518216975,
+      "samples": 96000,
+      "transcript": " Four. That's a classic for a reason, pretty much everyone learns it first."
+    },
+    {
+      "done_s": 6.266169784124941,
+      "samples": 107520,
+      "transcript": " Four. That's a classic for a reason, pretty much everyone learns it first."
+    }
+  ],
+  "connect_to_ready_ms": 794.35,
+  "max_send_lag_ms": 1.53,
+  "input_sha256": "3a61037b17d65608891e3ef15e9b2fcf04920d78605892540a831b7d5a635732",
+  "output_sha256": "baa614e403c80ffd1277e479b49db0b734d17f13ae3b22a7c182b07a8dd782c3"
+}

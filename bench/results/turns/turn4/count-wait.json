@@ -1,0 +1,121 @@
+{
+  "caller_last_active_s": 10.707333333333333,
+  "first_sound_s": 5.881940059406062,
+  "gap_ms": -4825.39,
+  "max_starved_ms": 3461.11,
+  "peak_queued_ms": 252.72,
+  "chunks": [
+    {
+      "arrival_s": 5.473106726072729,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.881940059406062,
+      "sound_end_s": 6.473106726072729
+    },
+    {
+      "arrival_s": 6.558551958063617,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.08544523199088871,
+      "sound_start_s": 6.558551958063617,
+      "sound_end_s": 7.558551958063617
+    },
+    {
+      "arrival_s": 7.519695922033861,
+      "samples": 24000,
+      "queue_s": 0.03885603602975607,
+      "starved_s": 0,
+      "sound_start_s": 7.558593624730284,
+      "sound_end_s": 8.558551958063617
+    },
+    {
+      "arrival_s": 8.534479304216802,
+      "samples": 24000,
+      "queue_s": 0.02407265384681523,
+      "starved_s": 0,
+      "sound_start_s": 8.558551958063617,
+      "sound_end_s": 9.558551958063617
+    },
+    {
+      "arrival_s": 9.30582915013656,
+      "samples": 11520,
+      "queue_s": 0.25272280792705715,
+      "starved_s": 0,
+      "sound_start_s": 9.558551958063617,
+      "sound_end_s": 9.852426958063617
+    },
+    {
+      "arrival_s": 13.499666064046323,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 3.4611141059827055,
+      "sound_start_s": 13.78845773071299,
+      "sound_end_s": 14.261166064046323
+    },
+    {
+      "arrival_s": 14.654549409169704,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.15488334512338042,
+      "sound_start_s": 14.722382742503036,
+      "sound_end_s": 15.654549409169704
+    },
+    {
+      "arrival_s": 15.530501913046464,
+      "samples": 23040,
+      "queue_s": 0.1240474961232394,
+      "starved_s": 0,
+      "sound_start_s": 15.654549409169704,
+      "sound_end_s": 16.604007742503036
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, Okay, I'll wait for your signal to continue.",
+  "responses": [
+    {
+      "done_s": 5.473580960184336,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.558908500010148,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you."
+    },
+    {
+      "done_s": 7.520116856088862,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 8.534852208103985,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three,"
+    },
+    {
+      "done_s": 9.306460550054908,
+      "samples": 107520,
+      "transcript": " Hello, I can hear you. One, two, three,"
+    },
+    {
+      "done_s": 13.501004949212074,
+      "samples": 131520,
+      "transcript": " Hello, I can hear you. One, two, three, Okay, I'll wait"
+    },
+    {
+      "done_s": 14.655007513007149,
+      "samples": 155520,
+      "transcript": " Hello, I can hear you. One, two, three, Okay, I'll wait for your signal to continue."
+    },
+    {
+      "done_s": 15.531207403168082,
+      "samples": 178560,
+      "transcript": " Hello, I can hear you. One, two, three, Okay, I'll wait for your signal to continue."
+    }
+  ],
+  "connect_to_ready_ms": 867.0,
+  "max_send_lag_ms": 2.1,
+  "input_sha256": "d8a0f698fa303c5ff5f77b1fe4861a26413f7ff68c7dae0297e7a2acdd7f1fa7",
+  "output_sha256": "26d1f6a016421d8d0c108c5e3020fc73c34f3fb22821aca8a1fc47a4a85d26b3"
+}

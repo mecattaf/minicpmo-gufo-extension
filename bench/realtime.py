@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import base64
+import hashlib
 import json
 import time
 import wave
@@ -18,12 +19,14 @@ async def replay(args):
         utterance = bytes(args.lead_ms * 48) + f.readframes(f.getnframes())
         pcm = utterance + bytes(48000 * args.tail)
     playback = Playback()
+    connect_start = time.monotonic()
     async with connect(args.url, open_timeout=120, proxy=None) as conn:
         async def receive():
             return json.loads(await asyncio.wait_for(conn.recv(), 120))
         event = await receive()
         if event["type"] != "session.created":
             raise ValueError(event)
+        ready_ms = (time.monotonic() - connect_start) * 1000
         print("session.created", flush=True)
         for request in [{"type": "input_audio_buffer.commit"},
                         {"type": "response.create"},
@@ -35,16 +38,19 @@ async def replay(args):
             print(result["error"]["message"], flush=True)
         start = time.monotonic()
 
+        send_lag = []
         async def caller():
             for offset in range(0, len(pcm), 4800):
                 data = pcm[offset:offset+4800]
                 await asyncio.sleep(max(0, start + (offset + len(data))/48000 - time.monotonic()))
+                send_lag.append(time.monotonic() - start - (offset + len(data))/48000)
                 await conn.send(json.dumps({"type": "input_audio_buffer.append",
                                             "audio": base64.b64encode(data).decode()}))
 
         sender = asyncio.create_task(caller())
         text = []
         completed = 0
+        digest = hashlib.sha256()
         responses = []
         with wave.open(args.output, "wb") as out:
             out.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
@@ -61,6 +67,7 @@ async def replay(args):
                     raise RuntimeError(event)
                 if kind == "response.output_audio.delta":
                     audio = base64.b64decode(event["delta"], validate=True)
+                    digest.update(audio)
                     playback.append(elapsed, audio)
                     out.writeframesraw(audio)
                 elif kind == "response.output_audio_transcript.delta":
@@ -77,7 +84,11 @@ async def replay(args):
                 raise RuntimeError("No complete speech response")
         if args.timeline:
             report = playback.summary(utterance)
-            report.update(lead_ms=args.lead_ms, transcript="".join(text), responses=responses)
+            report.update(lead_ms=args.lead_ms, transcript="".join(text), responses=responses,
+                          connect_to_ready_ms=round(ready_ms, 2),
+                          max_send_lag_ms=round(1000 * max(send_lag), 2),
+                          input_sha256=hashlib.sha256(utterance).hexdigest(),
+                          output_sha256=digest.hexdigest())
             Path(args.timeline).write_text(json.dumps(report, indent=2) + "\n")
 
 

@@ -1,0 +1,95 @@
+{
+  "caller_last_active_s": 4.0449166666666665,
+  "first_sound_s": 5.849440729328742,
+  "gap_ms": 1804.52,
+  "max_starved_ms": 43.72,
+  "peak_queued_ms": 160.35,
+  "chunks": [
+    {
+      "arrival_s": 5.440857395995408,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.849440729328742,
+      "sound_end_s": 6.440857395995408
+    },
+    {
+      "arrival_s": 6.484573993133381,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.04371659713797271,
+      "sound_start_s": 6.484573993133381,
+      "sound_end_s": 7.478365659800048
+    },
+    {
+      "arrival_s": 7.41111980821006,
+      "samples": 24000,
+      "queue_s": 0.07345418492332101,
+      "starved_s": 0,
+      "sound_start_s": 7.485907326466714,
+      "sound_end_s": 8.484573993133381
+    },
+    {
+      "arrival_s": 8.447379311081022,
+      "samples": 24000,
+      "queue_s": 0.037194682052358985,
+      "starved_s": 0,
+      "sound_start_s": 8.484573993133381,
+      "sound_end_s": 9.484573993133381
+    },
+    {
+      "arrival_s": 9.385636772029102,
+      "samples": 24000,
+      "queue_s": 0.09893722110427916,
+      "starved_s": 0,
+      "sound_start_s": 9.484573993133381,
+      "sound_end_s": 10.484490659800048
+    },
+    {
+      "arrival_s": 10.324227653210983,
+      "samples": 24000,
+      "queue_s": 0.16034633992239833,
+      "starved_s": 0,
+      "sound_start_s": 10.484573993133381,
+      "sound_end_s": 11.47594899313338
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " There are seven days in a week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, and Sunday.",
+  "responses": [
+    {
+      "done_s": 5.441414708038792,
+      "samples": 24000,
+      "transcript": " There are seven days"
+    },
+    {
+      "done_s": 6.484843962127343,
+      "samples": 48000,
+      "transcript": " There are seven days in a week: Monday,"
+    },
+    {
+      "done_s": 7.411432758206502,
+      "samples": 72000,
+      "transcript": " There are seven days in a week: Monday, Tuesday, Wednesday,"
+    },
+    {
+      "done_s": 8.447583836037666,
+      "samples": 96000,
+      "transcript": " There are seven days in a week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday,"
+    },
+    {
+      "done_s": 9.385935927042738,
+      "samples": 120000,
+      "transcript": " There are seven days in a week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, and Sunday."
+    },
+    {
+      "done_s": 10.324668565066531,
+      "samples": 144000,
+      "transcript": " There are seven days in a week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, and Sunday."
+    }
+  ],
+  "connect_to_ready_ms": 805.35,
+  "max_send_lag_ms": 2.14,
+  "input_sha256": "d16ecfcefa89211dfa15dca5c0bc4f1785eddb6778c78013d5f38dd91578766e",
+  "output_sha256": "c57951d3e7c063a6bde074f14cbb8d28648e7e4a32645c2d4b3637e09811464d"
+}

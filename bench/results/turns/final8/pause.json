@@ -1,0 +1,82 @@
+{
+  "caller_last_active_s": 4.0449166666666665,
+  "first_sound_s": 5.896757057252651,
+  "gap_ms": 1851.84,
+  "max_starved_ms": 28.52,
+  "peak_queued_ms": 201.88,
+  "chunks": [
+    {
+      "arrival_s": 5.488173723919317,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.896757057252651,
+      "sound_end_s": 6.488132057252651
+    },
+    {
+      "arrival_s": 6.516688866075128,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.02851514215581119,
+      "sound_start_s": 6.516688866075128,
+      "sound_end_s": 7.516688866075128
+    },
+    {
+      "arrival_s": 7.430599857121706,
+      "samples": 24000,
+      "queue_s": 0.08608900895342231,
+      "starved_s": 0,
+      "sound_start_s": 7.516688866075128,
+      "sound_end_s": 8.516688866075128
+    },
+    {
+      "arrival_s": 8.456115794135258,
+      "samples": 24000,
+      "queue_s": 0.060573071939870715,
+      "starved_s": 0,
+      "sound_start_s": 8.516688866075128,
+      "sound_end_s": 9.516688866075128
+    },
+    {
+      "arrival_s": 9.314811885124072,
+      "samples": 18240,
+      "queue_s": 0.20187698095105588,
+      "starved_s": 0,
+      "sound_start_s": 9.516688866075128,
+      "sound_end_s": 10.046063866075128
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " There are seven days in a week, starting from Monday and ending on Sunday.",
+  "responses": [
+    {
+      "done_s": 5.489070714917034,
+      "samples": 24000,
+      "transcript": " There are seven days"
+    },
+    {
+      "done_s": 6.516964826965705,
+      "samples": 48000,
+      "transcript": " There are seven days in a week, starting"
+    },
+    {
+      "done_s": 7.431009911000729,
+      "samples": 72000,
+      "transcript": " There are seven days in a week, starting from Monday and"
+    },
+    {
+      "done_s": 8.456497973995283,
+      "samples": 96000,
+      "transcript": " There are seven days in a week, starting from Monday and ending on Sunday."
+    },
+    {
+      "done_s": 9.315389774972573,
+      "samples": 114240,
+      "transcript": " There are seven days in a week, starting from Monday and ending on Sunday."
+    }
+  ],
+  "connect_to_ready_ms": 810.48,
+  "max_send_lag_ms": 1.62,
+  "input_sha256": "d16ecfcefa89211dfa15dca5c0bc4f1785eddb6778c78013d5f38dd91578766e",
+  "output_sha256": "a480c6aeaf564b6132ce96f320fc91dad967809d44bf8c1e3025f606a54095b0"
+}

@@ -1,0 +1,238 @@
+{
+  "caller_last_active_s": 14.694958333333334,
+  "first_sound_s": 5.842974607409288,
+  "gap_ms": -8851.98,
+  "max_starved_ms": 4177.01,
+  "peak_queued_ms": 241.34,
+  "chunks": [
+    {
+      "arrival_s": 5.434141274075955,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.842974607409288,
+      "sound_end_s": 6.434141274075955
+    },
+    {
+      "arrival_s": 6.536567818140611,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.1024265440646559,
+      "sound_start_s": 6.536567818140611,
+      "sound_end_s": 7.536567818140611
+    },
+    {
+      "arrival_s": 7.4070954830385745,
+      "samples": 24000,
+      "queue_s": 0.1294723351020366,
+      "starved_s": 0,
+      "sound_start_s": 7.536567818140611,
+      "sound_end_s": 8.389151151473945
+    },
+    {
+      "arrival_s": 8.401662081945688,
+      "samples": 24000,
+      "queue_s": 0.13490573619492352,
+      "starved_s": 0,
+      "sound_start_s": 8.658734484807278,
+      "sound_end_s": 9.185609484807278
+    },
+    {
+      "arrival_s": 9.308880150085315,
+      "samples": 18240,
+      "queue_s": 0.22768766805529594,
+      "starved_s": 0,
+      "sound_start_s": 9.563442818140611,
+      "sound_end_s": 10.29094281814061
+    },
+    {
+      "arrival_s": 14.473573249066249,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 4.177005430925638,
+      "sound_start_s": 14.802156582399581,
+      "sound_end_s": 15.473573249066249
+    },
+    {
+      "arrival_s": 15.431499764090404,
+      "samples": 25920,
+      "queue_s": 0.04207348497584462,
+      "starved_s": 0,
+      "sound_start_s": 15.473573249066249,
+      "sound_end_s": 16.52790658239958
+    },
+    {
+      "arrival_s": 16.38868448114954,
+      "samples": 24000,
+      "queue_s": 0.16488876791670748,
+      "starved_s": 0,
+      "sound_start_s": 17.00215658239958,
+      "sound_end_s": 17.553573249066247
+    },
+    {
+      "arrival_s": 17.401361993979663,
+      "samples": 24000,
+      "queue_s": 0.15221125508658417,
+      "starved_s": 0,
+      "sound_start_s": 17.553573249066247,
+      "sound_end_s": 18.50028158239958
+    },
+    {
+      "arrival_s": 18.403544679051265,
+      "samples": 24000,
+      "queue_s": 0.1500285700149817,
+      "starved_s": 0,
+      "sound_start_s": 19.083364915732915,
+      "sound_end_s": 19.553573249066247
+    },
+    {
+      "arrival_s": 19.451592086115852,
+      "samples": 24000,
+      "queue_s": 0.10198116295039483,
+      "starved_s": 0,
+      "sound_start_s": 19.553573249066247,
+      "sound_end_s": 20.553573249066247
+    },
+    {
+      "arrival_s": 20.402760801138356,
+      "samples": 24000,
+      "queue_s": 0.1508124479278905,
+      "starved_s": 0,
+      "sound_start_s": 20.553573249066247,
+      "sound_end_s": 21.553573249066247
+    },
+    {
+      "arrival_s": 21.411427753977478,
+      "samples": 24000,
+      "queue_s": 0.14214549508876928,
+      "starved_s": 0,
+      "sound_start_s": 21.553573249066247,
+      "sound_end_s": 22.459864915732915
+    },
+    {
+      "arrival_s": 22.404370248084888,
+      "samples": 24000,
+      "queue_s": 0.14920300098135897,
+      "starved_s": 0,
+      "sound_start_s": 22.845448249066248,
+      "sound_end_s": 23.553573249066247
+    },
+    {
+      "arrival_s": 23.427115438040346,
+      "samples": 24000,
+      "queue_s": 0.12645781102590092,
+      "starved_s": 0,
+      "sound_start_s": 23.553573249066247,
+      "sound_end_s": 24.49665658239958
+    },
+    {
+      "arrival_s": 24.449922936037183,
+      "samples": 24000,
+      "queue_s": 0.10365031302906402,
+      "starved_s": 0,
+      "sound_start_s": 24.89615658239958,
+      "sound_end_s": 25.553573249066247
+    },
+    {
+      "arrival_s": 25.312234648037702,
+      "samples": 17280,
+      "queue_s": 0.24133860102854499,
+      "starved_s": 0,
+      "sound_start_s": 25.553573249066247,
+      "sound_end_s": 26.029739915732915
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five, six, seven, eight, nine, ten. That completes the count.",
+  "responses": [
+    {
+      "done_s": 5.434690700145438,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.536899303086102,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you clearly."
+    },
+    {
+      "done_s": 7.407625722931698,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you clearly. One,"
+    },
+    {
+      "done_s": 8.40270234295167,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you clearly. One, two,"
+    },
+    {
+      "done_s": 9.309355054982007,
+      "samples": 114240,
+      "transcript": " Hello, I can hear you clearly. One, two,"
+    },
+    {
+      "done_s": 14.474159134086221,
+      "samples": 138240,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will"
+    },
+    {
+      "done_s": 15.431809057947248,
+      "samples": 164160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here."
+    },
+    {
+      "done_s": 16.38976003904827,
+      "samples": 188160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three,"
+    },
+    {
+      "done_s": 17.40167657798156,
+      "samples": 212160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four,"
+    },
+    {
+      "done_s": 18.404356961138546,
+      "samples": 236160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five,"
+    },
+    {
+      "done_s": 19.451927989022806,
+      "samples": 260160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five, six,"
+    },
+    {
+      "done_s": 20.40306756994687,
+      "samples": 284160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five, six, seven,"
+    },
+    {
+      "done_s": 21.41202453011647,
+      "samples": 308160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five, six, seven, eight,"
+    },
+    {
+      "done_s": 22.40481797303073,
+      "samples": 332160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five, six, seven, eight, nine,"
+    },
+    {
+      "done_s": 23.42745157214813,
+      "samples": 356160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five, six, seven, eight, nine, ten. That"
+    },
+    {
+      "done_s": 24.450490947114304,
+      "samples": 380160,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five, six, seven, eight, nine, ten. That completes the count."
+    },
+    {
+      "done_s": 25.313062869012356,
+      "samples": 397440,
+      "transcript": " Hello, I can hear you clearly. One, two, Understood, I will wait here. Three, four, five, six, seven, eight, nine, ten. That completes the count."
+    }
+  ],
+  "connect_to_ready_ms": 800.14,
+  "max_send_lag_ms": 1.72,
+  "input_sha256": "106e92e891fdf412064ecd116f00135d0cca1ff3475435ea78f9029d2cf57e21",
+  "output_sha256": "c73bbf8264c9779a7adf1588df5a3d0a09aa43499e4a17c20358b513cb15ae98"
+}

@@ -1,0 +1,43 @@
+{
+  "caller_last_active_s": 0.8629583333333334,
+  "first_sound_s": 4.926014773873613,
+  "gap_ms": 4063.06,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 242.44,
+  "chunks": [
+    {
+      "arrival_s": 4.526014773873612,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 4.926014773873613,
+      "sound_end_s": 5.523848107206946
+    },
+    {
+      "arrival_s": 5.283577072899789,
+      "samples": 19200,
+      "queue_s": 0.24243770097382367,
+      "starved_s": 0,
+      "sound_start_s": 5.549723107206946,
+      "sound_end_s": 6.190889773873613
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Two plus two is four.",
+  "responses": [
+    {
+      "done_s": 4.526624453952536,
+      "samples": 24000,
+      "transcript": " Two plus two is four."
+    },
+    {
+      "done_s": 5.283963751979172,
+      "samples": 43200,
+      "transcript": " Two plus two is four."
+    }
+  ],
+  "connect_to_ready_ms": 1.27,
+  "max_send_lag_ms": 2.39,
+  "input_sha256": "3a61037b17d65608891e3ef15e9b2fcf04920d78605892540a831b7d5a635732",
+  "output_sha256": "6c351c74f43eb9a09d17fa6a9b1cd9c36f96bb54b3b732d11ca583e2f7cf4c11"
+}

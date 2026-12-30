@@ -5,6 +5,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
 from talk import Audio, FRAME, SILENCE
+from render import buffered, immediate
+from array import array
 
 
 class TestControls(unittest.TestCase):
@@ -32,6 +34,13 @@ class TestControls(unittest.TestCase):
         self.assertEqual(audio.tick(tone), (SILENCE, SILENCE[:FRAME//2] + tone[:FRAME//2]))
         audio.muted = False
         self.assertEqual(audio.tick(tone), (tone, tone))
+
+    def test_render_delayed_second_chunk(self):
+        chunks = [dict(arrival_s=0, samples=480), dict(arrival_s=0.04, samples=480)]
+        reply = array("h", [20] * 480 + [80] * 480)
+        gap = array("h", [0] * 480)
+        self.assertEqual(immediate(chunks, reply), reply[:480] + gap + reply[480:])
+        self.assertEqual(buffered(chunks, reply, 40), gap + gap + reply)
 
     def test_bad_reply(self):
         audio = Audio()

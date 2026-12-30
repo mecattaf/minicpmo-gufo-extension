@@ -1,0 +1,82 @@
+{
+  "caller_last_active_s": 5.262791666666667,
+  "first_sound_s": 6.683919949419176,
+  "gap_ms": 1421.13,
+  "max_starved_ms": 42.63,
+  "peak_queued_ms": 134.04,
+  "chunks": [
+    {
+      "arrival_s": 6.395336616085842,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 6.683919949419176,
+      "sound_end_s": 7.341044949419175
+    },
+    {
+      "arrival_s": 7.437969459919259,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.0426328438334167,
+      "sound_start_s": 7.844011126585926,
+      "sound_end_s": 8.437927793252593
+    },
+    {
+      "arrival_s": 8.447071558097377,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.009102098178118467,
+      "sound_start_s": 8.447071558097377,
+      "sound_end_s": 9.447071558097377
+    },
+    {
+      "arrival_s": 9.444068748038262,
+      "samples": 24000,
+      "queue_s": 0.0030028100591152906,
+      "starved_s": 0,
+      "sound_start_s": 9.447071558097377,
+      "sound_end_s": 10.447071558097377
+    },
+    {
+      "arrival_s": 10.313027028925717,
+      "samples": 21120,
+      "queue_s": 0.13404452917166054,
+      "starved_s": 0,
+      "sound_start_s": 10.447071558097377,
+      "sound_end_s": 11.316988224764044
+    }
+  ],
+  "lead_ms": 750,
+  "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+  "responses": [
+    {
+      "done_s": 6.395761427935213,
+      "samples": 24000,
+      "transcript": " One,"
+    },
+    {
+      "done_s": 7.438582095084712,
+      "samples": 48000,
+      "transcript": " One, two, three, four,"
+    },
+    {
+      "done_s": 8.44735727692023,
+      "samples": 72000,
+      "transcript": " One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.444288813043386,
+      "samples": 96000,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 10.313290396006778,
+      "samples": 117120,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    }
+  ],
+  "connect_to_ready_ms": 769.67,
+  "max_send_lag_ms": 1.87,
+  "input_sha256": "2a373efe72c511a6afa57e2d19a391d9a48bd30f618bfce765a4cb993e614646",
+  "output_sha256": "9e2c0b234cab9bdf401c8ae3482fd5c9ec2464867eeed1b74d306760d8d8d852"
+}

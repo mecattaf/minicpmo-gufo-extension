@@ -1,5 +1,9 @@
 # Strix Halo replay
 
+For the newer packaged speech projection, startup controls, matched
+caller trials and no-cue tests, see [Turn taking on Strix Halo](TURNS.md).
+The following runs document the initial implementation.
+
 Tested 2026-12-30 on a Framework Desktop, Radeon 8060S (gfx1151), 128 GB
 shared memory, Linux x86-64, ROCm 10.1. Gufo v0.45.0 with the continuous
 voice patch, SDK-built module, native Release build with GGML_NATIVE enabled.

@@ -2,6 +2,7 @@
 """Replay PCM on a shared clock, with the caller left and the model right."""
 from array import array
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -17,22 +18,52 @@ def load(path):
         return array("h", f.readframes(f.getnframes()))
 
 
-def render(args):
-    timing = json.loads(Path(args.timeline).read_text())
-    caller = array("h", [0]) * (timing["lead_ms"] * 24)
-    caller.extend(load(args.caller))
-    output = load(args.reply)
+def buffered(chunks, output, buffer_ms):
+    """Feed the example client's queue at 20 ms intervals, using captured arrivals."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+    from talk import Audio, SILENCE
+
+    audio = Audio(buffer_ms)
+    speech = array("h")
+    pos = index = frame = 0
+    while index < len(chunks) or audio.pending:
+        while index < len(chunks) and chunks[index]["arrival_s"] <= frame / 50:
+            n = chunks[index]["samples"]
+            audio.append(output[pos:pos+n].tobytes())
+            pos += n
+            index += 1
+        speech.frombytes(audio.tick(SILENCE)[1])
+        frame += 1
+    return speech
+
+
+def immediate(chunks, output):
     speech = array("h")
     pos = 0
-    for chunk in timing["chunks"]:
+    for chunk in chunks:
         start = round(chunk["arrival_s"] * RATE)
         if start > len(speech):
             speech.extend(array("h", [0]) * (start - len(speech)))
         n = chunk["samples"]
         speech.extend(output[pos:pos+n])
         pos += n
-    if pos != len(output):
+    return speech
+
+
+def render(args):
+    timing = json.loads(Path(args.timeline).read_text())
+    caller = array("h", [0]) * (timing["lead_ms"] * 24)
+    caller.extend(load(args.caller))
+    output = load(args.reply)
+    chunks = timing["chunks"]
+    if sum(c["samples"] for c in chunks) != len(output):
         raise ValueError("Timeline and model audio length differ")
+    for role, samples in (("input", caller), ("output", output)):
+        expected = timing.get(role + "_sha256")
+        if expected and hashlib.sha256(samples).hexdigest() != expected:
+            raise ValueError(f"{role} samples differ from this timeline")
+    reserve = getattr(args, "buffer_ms", None)
+    speech = immediate(chunks, output) if reserve is None else buffered(chunks, output, reserve)
     length = max(len(caller), len(speech))
     caller.extend(array("h", [0]) * (length - len(caller)))
     speech.extend(array("h", [0]) * (length - len(speech)))
@@ -51,4 +82,8 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("caller", "reply", "timeline", "output"):
         p.add_argument("--" + name, required=True)
-    render(p.parse_args())
+    p.add_argument("--buffer-ms", type=int, help="simulate the 20 ms client with this reserve (0 to 500 ms)")
+    args = p.parse_args()
+    if args.buffer_ms is not None and not 0 <= args.buffer_ms <= 500:
+        p.error("--buffer-ms must be 0 to 500")
+    render(args)

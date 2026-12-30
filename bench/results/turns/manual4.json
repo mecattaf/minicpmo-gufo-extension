@@ -1,0 +1,7 @@
+{
+  "output_sha256": "2331a8860ed3a793d3e96626d187f0ddc8c6f4415a4984a4ed83faa7c9ed08fa",
+  "reply_samples": 254400,
+  "held_samples": 72000,
+  "start_sample": 134400,
+  "buffer_ms": 200
+}

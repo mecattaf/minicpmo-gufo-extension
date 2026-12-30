@@ -1,0 +1,147 @@
+{
+  "caller_last_active_s": 2.755375,
+  "first_sound_s": 4.844811686397841,
+  "gap_ms": 2089.44,
+  "max_starved_ms": 33.03,
+  "peak_queued_ms": 121.62,
+  "chunks": [
+    {
+      "arrival_s": 4.436228353064507,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 4.844811686397841,
+      "sound_end_s": 5.38168668639784
+    },
+    {
+      "arrival_s": 5.384613055037335,
+      "samples": 24000,
+      "queue_s": 0.051615298027172685,
+      "starved_s": 0,
+      "sound_start_s": 5.441270019731174,
+      "sound_end_s": 6.436228353064507
+    },
+    {
+      "arrival_s": 6.469255565898493,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.033027212833985686,
+      "sound_start_s": 6.469255565898493,
+      "sound_end_s": 7.469255565898493
+    },
+    {
+      "arrival_s": 7.390466751996428,
+      "samples": 24000,
+      "queue_s": 0.07878881390206516,
+      "starved_s": 0,
+      "sound_start_s": 7.469255565898493,
+      "sound_end_s": 8.157255565898494
+    },
+    {
+      "arrival_s": 8.363772893091664,
+      "samples": 24000,
+      "queue_s": 0.10548267280682921,
+      "starved_s": 0,
+      "sound_start_s": 8.48017223256516,
+      "sound_end_s": 9.469255565898493
+    },
+    {
+      "arrival_s": 9.347635033074766,
+      "samples": 24000,
+      "queue_s": 0.12162053282372653,
+      "starved_s": 0,
+      "sound_start_s": 9.47042223256516,
+      "sound_end_s": 10.469255565898493
+    },
+    {
+      "arrival_s": 10.407341836951673,
+      "samples": 24000,
+      "queue_s": 0.0619137289468199,
+      "starved_s": 0,
+      "sound_start_s": 10.469255565898493,
+      "sound_end_s": 11.469255565898493
+    },
+    {
+      "arrival_s": 11.384633444948122,
+      "samples": 24000,
+      "queue_s": 0.08462212095037103,
+      "starved_s": 0,
+      "sound_start_s": 11.469255565898493,
+      "sound_end_s": 12.469255565898493
+    },
+    {
+      "arrival_s": 12.375929153058678,
+      "samples": 24000,
+      "queue_s": 0.09332641283981502,
+      "starved_s": 0,
+      "sound_start_s": 12.469255565898493,
+      "sound_end_s": 13.469255565898493
+    },
+    {
+      "arrival_s": 13.363179903011769,
+      "samples": 24000,
+      "queue_s": 0.10607566288672388,
+      "starved_s": 0,
+      "sound_start_s": 13.469255565898493,
+      "sound_end_s": 14.229963899231826
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The first three planets are Mercury, Venus, and Earth. They're all rocky terrestrial bodies with solid surfaces, unlike the gas giants further out.",
+  "responses": [
+    {
+      "done_s": 4.437571385875344,
+      "samples": 24000,
+      "transcript": " The first three planets"
+    },
+    {
+      "done_s": 5.384846606059,
+      "samples": 48000,
+      "transcript": " The first three planets are Mercury,"
+    },
+    {
+      "done_s": 6.469671729952097,
+      "samples": 72000,
+      "transcript": " The first three planets are Mercury, Venus, and Earth."
+    },
+    {
+      "done_s": 7.39100891398266,
+      "samples": 96000,
+      "transcript": " The first three planets are Mercury, Venus, and Earth. They're all"
+    },
+    {
+      "done_s": 8.364197093062103,
+      "samples": 120000,
+      "transcript": " The first three planets are Mercury, Venus, and Earth. They're all rocky terrestrial"
+    },
+    {
+      "done_s": 9.347873582039028,
+      "samples": 144000,
+      "transcript": " The first three planets are Mercury, Venus, and Earth. They're all rocky terrestrial bodies"
+    },
+    {
+      "done_s": 10.407715301029384,
+      "samples": 168000,
+      "transcript": " The first three planets are Mercury, Venus, and Earth. They're all rocky terrestrial bodies with solid surfaces,"
+    },
+    {
+      "done_s": 11.384849912952632,
+      "samples": 192000,
+      "transcript": " The first three planets are Mercury, Venus, and Earth. They're all rocky terrestrial bodies with solid surfaces, unlike the gas"
+    },
+    {
+      "done_s": 12.376306022983044,
+      "samples": 216000,
+      "transcript": " The first three planets are Mercury, Venus, and Earth. They're all rocky terrestrial bodies with solid surfaces, unlike the gas giants further"
+    },
+    {
+      "done_s": 13.36365725309588,
+      "samples": 240000,
+      "transcript": " The first three planets are Mercury, Venus, and Earth. They're all rocky terrestrial bodies with solid surfaces, unlike the gas giants further out."
+    }
+  ],
+  "connect_to_ready_ms": 777.45,
+  "max_send_lag_ms": 2.44,
+  "input_sha256": "63f0ebe6adb84f90decad476fb1a6f1a355e41820734423979a0fd85a68b9f94",
+  "output_sha256": "894116e2c5490ff6020186ced8de7a105911370640340ca012037da3d4e9d7f3"
+}

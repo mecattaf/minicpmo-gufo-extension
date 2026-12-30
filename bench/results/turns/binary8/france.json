@@ -1,0 +1,43 @@
+{
+  "caller_last_active_s": 1.7,
+  "first_sound_s": 3.8658028994308165,
+  "gap_ms": 2165.8,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 191.28,
+  "chunks": [
+    {
+      "arrival_s": 3.577219566097483,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 3.8658028994308165,
+      "sound_end_s": 4.555719566097483
+    },
+    {
+      "arrival_s": 4.385939365020022,
+      "samples": 29760,
+      "queue_s": 0.19128020107746124,
+      "starved_s": 0,
+      "sound_start_s": 4.587844566097483,
+      "sound_end_s": 5.722969566097483
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The capital of France is Paris.",
+  "responses": [
+    {
+      "done_s": 3.577697155997157,
+      "samples": 24000,
+      "transcript": " The capital of France is Paris."
+    },
+    {
+      "done_s": 4.386466179043055,
+      "samples": 53760,
+      "transcript": " The capital of France is Paris."
+    }
+  ],
+  "connect_to_ready_ms": 792.63,
+  "max_send_lag_ms": 2.44,
+  "input_sha256": "3dc3efecc9c29bad8a6ed5a4daa3cfec09c2a02ff8bd1059464398595c82ec5e",
+  "output_sha256": "48aab55f486af6624ad4da547d71b75d1d8d7c5382d7c23bbfd9ea443e37ca3b"
+}

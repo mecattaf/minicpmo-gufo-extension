@@ -1,0 +1,95 @@
+{
+  "caller_last_active_s": 2.755375,
+  "first_sound_s": 4.872782237324243,
+  "gap_ms": 2117.41,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 186.55,
+  "chunks": [
+    {
+      "arrival_s": 4.5841989039909095,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 4.872782237324243,
+      "sound_end_s": 5.5841989039909095
+    },
+    {
+      "arrival_s": 5.487320786109194,
+      "samples": 24000,
+      "queue_s": 0.0968781178817153,
+      "starved_s": 0,
+      "sound_start_s": 5.5841989039909095,
+      "sound_end_s": 6.5841989039909095
+    },
+    {
+      "arrival_s": 6.511469963006675,
+      "samples": 24000,
+      "queue_s": 0.07272894098423421,
+      "starved_s": 0,
+      "sound_start_s": 6.584240570657576,
+      "sound_end_s": 7.5841989039909095
+    },
+    {
+      "arrival_s": 7.408189411042258,
+      "samples": 24000,
+      "queue_s": 0.1760094929486513,
+      "starved_s": 0,
+      "sound_start_s": 7.5841989039909095,
+      "sound_end_s": 8.584032237324243
+    },
+    {
+      "arrival_s": 8.454856815049425,
+      "samples": 24000,
+      "queue_s": 0.1293420889414847,
+      "starved_s": 0,
+      "sound_start_s": 8.584282237324242,
+      "sound_end_s": 9.58419890399091
+    },
+    {
+      "arrival_s": 9.397648781072348,
+      "samples": 28800,
+      "queue_s": 0.1865501229185611,
+      "starved_s": 0,
+      "sound_start_s": 9.58419890399091,
+      "sound_end_s": 10.555490570657575
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The first three are Mercury, Venus, and Earth. They're all rocky terrestrial planets with solid surfaces.",
+  "responses": [
+    {
+      "done_s": 4.584702783962712,
+      "samples": 24000,
+      "transcript": " The first three are Mercury,"
+    },
+    {
+      "done_s": 5.487549608107656,
+      "samples": 48000,
+      "transcript": " The first three are Mercury, Venus, and Earth."
+    },
+    {
+      "done_s": 6.511699686059728,
+      "samples": 72000,
+      "transcript": " The first three are Mercury, Venus, and Earth. They're all rocky"
+    },
+    {
+      "done_s": 7.40844163694419,
+      "samples": 96000,
+      "transcript": " The first three are Mercury, Venus, and Earth. They're all rocky terrestrial planets"
+    },
+    {
+      "done_s": 8.455126754008234,
+      "samples": 120000,
+      "transcript": " The first three are Mercury, Venus, and Earth. They're all rocky terrestrial planets with solid surfaces."
+    },
+    {
+      "done_s": 9.398120701080188,
+      "samples": 148800,
+      "transcript": " The first three are Mercury, Venus, and Earth. They're all rocky terrestrial planets with solid surfaces."
+    }
+  ],
+  "connect_to_ready_ms": 1.68,
+  "max_send_lag_ms": 2.39,
+  "input_sha256": "63f0ebe6adb84f90decad476fb1a6f1a355e41820734423979a0fd85a68b9f94",
+  "output_sha256": "8da05aabc4fa8927497ebe1af1b3df79baba4fa15da8020ae774d6f0dbd55094"
+}

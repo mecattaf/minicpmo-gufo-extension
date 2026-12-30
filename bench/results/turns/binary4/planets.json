@@ -1,0 +1,147 @@
+{
+  "caller_last_active_s": 2.755375,
+  "first_sound_s": 4.8823404892714075,
+  "gap_ms": 2126.97,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 119.1,
+  "chunks": [
+    {
+      "arrival_s": 4.473757155938074,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 4.8823404892714075,
+      "sound_end_s": 5.419215489271407
+    },
+    {
+      "arrival_s": 5.433037549024448,
+      "samples": 24000,
+      "queue_s": 0.040719606913626194,
+      "starved_s": 0,
+      "sound_start_s": 5.478798822604741,
+      "sound_end_s": 6.473757155938074
+    },
+    {
+      "arrival_s": 6.3948456479702145,
+      "samples": 24000,
+      "queue_s": 0.0789115079678595,
+      "starved_s": 0,
+      "sound_start_s": 6.473757155938074,
+      "sound_end_s": 7.422423822604741
+    },
+    {
+      "arrival_s": 7.368691416922957,
+      "samples": 24000,
+      "queue_s": 0.10506573901511729,
+      "starved_s": 0,
+      "sound_start_s": 7.903132155938074,
+      "sound_end_s": 8.473757155938074
+    },
+    {
+      "arrival_s": 8.424553122837096,
+      "samples": 24000,
+      "queue_s": 0.04920403310097754,
+      "starved_s": 0,
+      "sound_start_s": 8.473757155938074,
+      "sound_end_s": 9.473757155938074
+    },
+    {
+      "arrival_s": 9.354657043935731,
+      "samples": 24000,
+      "queue_s": 0.11910011200234294,
+      "starved_s": 0,
+      "sound_start_s": 9.473757155938074,
+      "sound_end_s": 10.455382155938073
+    },
+    {
+      "arrival_s": 10.381681365892291,
+      "samples": 24000,
+      "queue_s": 0.09207579004578292,
+      "starved_s": 0,
+      "sound_start_s": 10.948465489271408,
+      "sound_end_s": 11.473757155938074
+    },
+    {
+      "arrival_s": 11.368393015814945,
+      "samples": 24000,
+      "queue_s": 0.10536414012312889,
+      "starved_s": 0,
+      "sound_start_s": 11.473757155938074,
+      "sound_end_s": 12.473757155938074
+    },
+    {
+      "arrival_s": 12.36342304199934,
+      "samples": 24000,
+      "queue_s": 0.11033411393873394,
+      "starved_s": 0,
+      "sound_start_s": 12.473757155938074,
+      "sound_end_s": 13.473757155938074
+    },
+    {
+      "arrival_s": 13.404623626032844,
+      "samples": 29760,
+      "queue_s": 0.0691335299052298,
+      "starved_s": 0,
+      "sound_start_s": 13.473757155938074,
+      "sound_end_s": 14.701507155938074
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth. They are all terrestrial planets with solid rocky surfaces.",
+  "responses": [
+    {
+      "done_s": 4.474380971863866,
+      "samples": 24000,
+      "transcript": " The first three planets"
+    },
+    {
+      "done_s": 5.433393890969455,
+      "samples": 48000,
+      "transcript": " The first three planets in order from the Sun"
+    },
+    {
+      "done_s": 6.3953513719607145,
+      "samples": 72000,
+      "transcript": " The first three planets in order from the Sun are"
+    },
+    {
+      "done_s": 7.3698335599619895,
+      "samples": 96000,
+      "transcript": " The first three planets in order from the Sun are Mercury,"
+    },
+    {
+      "done_s": 8.424932788824663,
+      "samples": 120000,
+      "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth."
+    },
+    {
+      "done_s": 9.355061325943097,
+      "samples": 144000,
+      "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth. They"
+    },
+    {
+      "done_s": 10.382541758008301,
+      "samples": 168000,
+      "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth. They are all terrestrial"
+    },
+    {
+      "done_s": 11.36871717683971,
+      "samples": 192000,
+      "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth. They are all terrestrial planets with"
+    },
+    {
+      "done_s": 12.363833414856344,
+      "samples": 216000,
+      "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth. They are all terrestrial planets with solid rocky"
+    },
+    {
+      "done_s": 13.404998573008925,
+      "samples": 245760,
+      "transcript": " The first three planets in order from the Sun are Mercury, Venus, and Earth. They are all terrestrial planets with solid rocky surfaces."
+    }
+  ],
+  "connect_to_ready_ms": 1.28,
+  "max_send_lag_ms": 2.05,
+  "input_sha256": "63f0ebe6adb84f90decad476fb1a6f1a355e41820734423979a0fd85a68b9f94",
+  "output_sha256": "0417f9ff61e1fbc0fb9ea2ba4753266f732a8858342a550bd9420acafe060524"
+}

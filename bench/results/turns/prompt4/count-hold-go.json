@@ -1,0 +1,212 @@
+{
+  "caller_last_active_s": 14.555583333333333,
+  "first_sound_s": 5.821161965224271,
+  "gap_ms": -8734.42,
+  "max_starved_ms": 4733.4,
+  "peak_queued_ms": 251.84,
+  "chunks": [
+    {
+      "arrival_s": 5.412578631890938,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.821161965224271,
+      "sound_end_s": 6.412578631890938
+    },
+    {
+      "arrival_s": 6.370552676962689,
+      "samples": 24000,
+      "queue_s": 0.04202595492824912,
+      "starved_s": 0,
+      "sound_start_s": 6.412578631890938,
+      "sound_end_s": 7.412578631890938
+    },
+    {
+      "arrival_s": 7.369427255820483,
+      "samples": 24000,
+      "queue_s": 0.04315137607045472,
+      "starved_s": 0,
+      "sound_start_s": 7.412578631890938,
+      "sound_end_s": 8.412578631890938
+    },
+    {
+      "arrival_s": 8.372776712989435,
+      "samples": 24000,
+      "queue_s": 0.039801918901503086,
+      "starved_s": 0,
+      "sound_start_s": 8.412578631890938,
+      "sound_end_s": 9.412578631890938
+    },
+    {
+      "arrival_s": 9.373374031856656,
+      "samples": 27840,
+      "queue_s": 0.03920460003428161,
+      "starved_s": 0,
+      "sound_start_s": 9.412578631890938,
+      "sound_end_s": 10.469953631890938
+    },
+    {
+      "arrival_s": 15.305979539873078,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 4.733400907982141,
+      "sound_start_s": 16.03743787320641,
+      "sound_end_s": 16.30597953987308
+    },
+    {
+      "arrival_s": 16.348689790815115,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.04271025094203651,
+      "sound_start_s": 16.348689790815115,
+      "sound_end_s": 17.348689790815115
+    },
+    {
+      "arrival_s": 17.464572950964794,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.11588316014967859,
+      "sound_start_s": 17.464572950964794,
+      "sound_end_s": 18.464572950964794
+    },
+    {
+      "arrival_s": 18.36735983681865,
+      "samples": 24000,
+      "queue_s": 0.0972131141461432,
+      "starved_s": 0,
+      "sound_start_s": 18.464572950964794,
+      "sound_end_s": 19.464572950964794
+    },
+    {
+      "arrival_s": 19.41323249298148,
+      "samples": 24000,
+      "queue_s": 0.05134045798331499,
+      "starved_s": 0,
+      "sound_start_s": 19.464572950964794,
+      "sound_end_s": 20.464531284298126
+    },
+    {
+      "arrival_s": 20.36932272091508,
+      "samples": 24000,
+      "queue_s": 0.09525023004971445,
+      "starved_s": 0,
+      "sound_start_s": 20.464572950964794,
+      "sound_end_s": 21.464572950964794
+    },
+    {
+      "arrival_s": 21.368874662788585,
+      "samples": 24000,
+      "queue_s": 0.09569828817620873,
+      "starved_s": 0,
+      "sound_start_s": 21.464572950964794,
+      "sound_end_s": 22.451447950964795
+    },
+    {
+      "arrival_s": 22.36871630186215,
+      "samples": 24000,
+      "queue_s": 0.09585664910264313,
+      "starved_s": 0,
+      "sound_start_s": 22.909614617631462,
+      "sound_end_s": 23.460031284298125
+    },
+    {
+      "arrival_s": 23.367789861978963,
+      "samples": 24000,
+      "queue_s": 0.09678308898583055,
+      "starved_s": 0,
+      "sound_start_s": 23.929031284298127,
+      "sound_end_s": 24.456531284298126
+    },
+    {
+      "arrival_s": 24.212733157910407,
+      "samples": 7680,
+      "queue_s": 0.251839793054387,
+      "starved_s": 0,
+      "sound_start_s": null,
+      "sound_end_s": null
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " One, two, three, four, five Okay, continuing from where I left off: five, six, seven, eight, nine, ten.",
+  "responses": [
+    {
+      "done_s": 5.413297757972032,
+      "samples": 24000,
+      "transcript": " One,"
+    },
+    {
+      "done_s": 6.370805352926254,
+      "samples": 48000,
+      "transcript": " One, two,"
+    },
+    {
+      "done_s": 7.369724095799029,
+      "samples": 72000,
+      "transcript": " One, two, three,"
+    },
+    {
+      "done_s": 8.373170997016132,
+      "samples": 96000,
+      "transcript": " One, two, three, four,"
+    },
+    {
+      "done_s": 9.373890444869176,
+      "samples": 123840,
+      "transcript": " One, two, three, four, five"
+    },
+    {
+      "done_s": 15.306816948810592,
+      "samples": 147840,
+      "transcript": " One, two, three, four, five Okay,"
+    },
+    {
+      "done_s": 16.3489834649954,
+      "samples": 171840,
+      "transcript": " One, two, three, four, five Okay, continuing"
+    },
+    {
+      "done_s": 17.465030303923413,
+      "samples": 195840,
+      "transcript": " One, two, three, four, five Okay, continuing from where I left off:"
+    },
+    {
+      "done_s": 18.367623624857515,
+      "samples": 219840,
+      "transcript": " One, two, three, four, five Okay, continuing from where I left off: five,"
+    },
+    {
+      "done_s": 19.413548628799617,
+      "samples": 243840,
+      "transcript": " One, two, three, four, five Okay, continuing from where I left off: five, six,"
+    },
+    {
+      "done_s": 20.369743804913014,
+      "samples": 267840,
+      "transcript": " One, two, three, four, five Okay, continuing from where I left off: five, six, seven,"
+    },
+    {
+      "done_s": 21.369121768977493,
+      "samples": 291840,
+      "transcript": " One, two, three, four, five Okay, continuing from where I left off: five, six, seven, eight,"
+    },
+    {
+      "done_s": 22.369410229846835,
+      "samples": 315840,
+      "transcript": " One, two, three, four, five Okay, continuing from where I left off: five, six, seven, eight, nine,"
+    },
+    {
+      "done_s": 23.368471266934648,
+      "samples": 339840,
+      "transcript": " One, two, three, four, five Okay, continuing from where I left off: five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 24.21319318492897,
+      "samples": 347520,
+      "transcript": " One, two, three, four, five Okay, continuing from where I left off: five, six, seven, eight, nine, ten."
+    }
+  ],
+  "connect_to_ready_ms": 944.55,
+  "max_send_lag_ms": 1.94,
+  "input_sha256": "c2c05ef2a796c1de6520f9b0ea02e170e073aef59021a868ed09062fe1ed43ef",
+  "output_sha256": "6f1ab723d447941a3e81d3ab4cffbfb15f756c0ef5423f1694c13fcb31bc15c8"
+}

@@ -1,0 +1,82 @@
+{
+  "caller_last_active_s": 8.517541666666666,
+  "first_sound_s": 5.850731768262883,
+  "gap_ms": -2666.81,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 85.61,
+  "chunks": [
+    {
+      "arrival_s": 5.44214843492955,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.850731768262883,
+      "sound_end_s": 6.44214843492955
+    },
+    {
+      "arrival_s": 6.405490251025185,
+      "samples": 24000,
+      "queue_s": 0.036658183904364705,
+      "starved_s": 0,
+      "sound_start_s": 6.44214843492955,
+      "sound_end_s": 7.44214843492955
+    },
+    {
+      "arrival_s": 7.403435186948627,
+      "samples": 24000,
+      "queue_s": 0.03871324798092246,
+      "starved_s": 0,
+      "sound_start_s": 7.44214843492955,
+      "sound_end_s": 8.44214843492955
+    },
+    {
+      "arrival_s": 8.406271768035367,
+      "samples": 24000,
+      "queue_s": 0.03587666689418256,
+      "starved_s": 0,
+      "sound_start_s": 8.44214843492955,
+      "sound_end_s": 9.44214843492955
+    },
+    {
+      "arrival_s": 9.356537807965651,
+      "samples": 20160,
+      "queue_s": 0.08561062696389854,
+      "starved_s": 0,
+      "sound_start_s": 9.44214843492955,
+      "sound_end_s": 10.264981768262883
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " One, two, three, four, five",
+  "responses": [
+    {
+      "done_s": 5.44270971394144,
+      "samples": 24000,
+      "transcript": " One,"
+    },
+    {
+      "done_s": 6.405824081040919,
+      "samples": 48000,
+      "transcript": " One, two,"
+    },
+    {
+      "done_s": 7.403840261045843,
+      "samples": 72000,
+      "transcript": " One, two, three,"
+    },
+    {
+      "done_s": 8.406594597036019,
+      "samples": 96000,
+      "transcript": " One, two, three, four,"
+    },
+    {
+      "done_s": 9.356844115070999,
+      "samples": 116160,
+      "transcript": " One, two, three, four, five"
+    }
+  ],
+  "connect_to_ready_ms": 972.28,
+  "max_send_lag_ms": 1.91,
+  "input_sha256": "9d59260cc5ab3f7a93cccf10858753a17689d72b5dbc434fac793879cf548130",
+  "output_sha256": "dd3de68fe857bf481ffe889f3b9214147c2bb661eafc2a321c9f880953e80691"
+}

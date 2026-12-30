@@ -22,26 +22,26 @@ model audio](bench/CONVERSATION.md#does-the-wav-repeat-part-of-france).
 
 ## Choose weights
 
-Start with **Q4_K_M** for interactive speech. On a Radeon 8060S with
-128 GB shared memory, both standard GGUFs counted through ten and handled
-a spoken interruption asking for the capital of France.
+Pick **Q4_K_M** or **Q8_0** explicitly with `--model`. Both expose the
+same microphone, voice and [conversation controls](CONTROLS.md).
+Q4 uses about 14.7 GiB less disk. There is no established quality winner.
 
-| Official decoder | Disk including optional vision file | Median decode tok/s | Median first audio buffer after WAV |
+| Official decoder | Disk including optional vision file | CLI decode | WebSocket gap |
 | --- | ---: | ---: | ---: |
-| Q4_K_M | 22.97 GiB | 51.95 | 600 ms |
-| Q8_0 | 37.63 GiB | 40.46 | 646 ms |
+| Q4_K_M | 22.97 GiB | 53.99 tok/s | 1.57 s |
+| Q8_0 | 37.63 GiB | 42.72 tok/s | 1.72 s |
 
-Three paced CLI replays per quant. These buffer times exclude model load and playback.
-The slowest Q4 run took 1.21 s to the first audio buffer. Both models occasionally
-exceeded the one-second processing budget. See the [runs, control and
-method](bench/README.md) for per-unit measurements and transcripts.
-This short conversation does not establish a general quality ranking.
+The [Strix Halo tests](bench/TURNS.md) measure two different things.
+CLI decode is the median language model rate during unpaced replays
+(four Q4, two Q8). The gap is the median time from caller speech end
+to first audible playback over loopback at four start offsets. The
+median paired difference was 57 ms. Q4 had one 2.05 s stall later
+in the answer. Both quants can talk over a spoken interruption.
 
-On a separate [WebSocket timing test](bench/CONVERSATION.md), the median
-gap from caller speech end to first audible reply was **1.67 s for Q4 and
-1.88 s for Q8** over four start offsets. Use those gaps to judge
-responsiveness. Both models can sustain a conversation and both still
-take time to yield when interrupted.
+Try “wait until I say continue” for a conversational pause. Use the
+client's manual hold for a predictable stop. See the [earlier CLI
+benchmarks](bench/README.md) and [WebSocket results](bench/CONVERSATION.md)
+for the initial implementation.
 
 ## Install
 
@@ -109,6 +109,12 @@ gufo serve asr --model "$model" --minicpmo-voice "$voice" \
   --context 8192 --host 127.0.0.1 --port 19067
 ```
 
+For an interactive client with PipeWire, Python and `websockets` 16 or 17,
+run `python3 examples/talk.py --buffer-ms 150`. Use headphones. Press
+Enter to pause and resume, type `m` then Enter to mute the mic, or
+`q` then Enter to quit. See [the controls](CONTROLS.md) for startup
+timing, turn decisions and system instructions.
+
 Connect to `ws://127.0.0.1:19067/v1/realtime` with no intent. After
 `session.created`, send continuous 24 kHz mono PCM16 through
 `input_audio_buffer.append` (base64, at most one second per append).
@@ -132,12 +138,12 @@ The built-in browser page has turn-based controls.
   uses the newer Rust model table. Apply one matching patch only. Once
   upstream includes the API, use its SDK and rebuild the module.
 - One active conversation per server. The first is preloaded. A fresh
-  model context is created after disconnect. Send short appends and keep
+  model context reuses the weights after disconnect. Send short appends and keep
   consuming replies. Only short sessions have been tested.
 - This is voice chat. Standalone transcription, standalone TTS, text-only
   generation, tool calls and video input are outside these providers.
-  Sampling and the native duplex prompt are fixed. The official speech
-  path uses the five-step Token2Wav cache.
+  Use `--system` and `--seed` with `gufo speak` for custom instructions
+  and sampling seeds. The speech path uses the five-step Token2Wav cache.
 - The [development notes](packaging/README.md) cover the standalone SDK
   build, the stock CLI option and the reused Qwen4 kernels. See also the
   [licenses and dependency notices](THIRD_PARTY_NOTICES.md).

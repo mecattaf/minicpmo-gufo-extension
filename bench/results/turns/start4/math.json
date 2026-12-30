@@ -1,0 +1,43 @@
+{
+  "caller_last_active_s": 0.8629583333333334,
+  "first_sound_s": 2.886821192306777,
+  "gap_ms": 2023.86,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 124.07,
+  "chunks": [
+    {
+      "arrival_s": 2.4782378589734435,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 2.886821192306777,
+      "sound_end_s": 3.47815452564011
+    },
+    {
+      "arrival_s": 3.354169719154015,
+      "samples": 23040,
+      "queue_s": 0.12406813981942832,
+      "starved_s": 0,
+      "sound_start_s": 3.4792378589734434,
+      "sound_end_s": 4.29777952564011
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Four. What's up?",
+  "responses": [
+    {
+      "done_s": 2.4789230809547007,
+      "samples": 24000,
+      "transcript": " Four. What's"
+    },
+    {
+      "done_s": 3.3545389061328024,
+      "samples": 47040,
+      "transcript": " Four. What's up?"
+    }
+  ],
+  "connect_to_ready_ms": 1.66,
+  "max_send_lag_ms": 1.75,
+  "input_sha256": "3a61037b17d65608891e3ef15e9b2fcf04920d78605892540a831b7d5a635732",
+  "output_sha256": "f308e4af198f809f3a857ca8df3f06c9903bb515ac2479d2901bd3943fa8f09b"
+}

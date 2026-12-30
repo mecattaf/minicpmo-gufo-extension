@@ -1,0 +1,134 @@
+{
+  "caller_last_active_s": 8.495375,
+  "first_sound_s": 5.8102897243065135,
+  "gap_ms": -2685.09,
+  "max_starved_ms": 1087.09,
+  "peak_queued_ms": 158.54,
+  "chunks": [
+    {
+      "arrival_s": 5.4014563909731805,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.8102897243065135,
+      "sound_end_s": 6.4014563909731805
+    },
+    {
+      "arrival_s": 6.461654492886737,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.06019810191355646,
+      "sound_start_s": 6.461654492886737,
+      "sound_end_s": 7.461654492886737
+    },
+    {
+      "arrival_s": 7.3735888339579105,
+      "samples": 24000,
+      "queue_s": 0.08806565892882645,
+      "starved_s": 0,
+      "sound_start_s": 7.461696159553403,
+      "sound_end_s": 8.461654492886737
+    },
+    {
+      "arrival_s": 8.404988487018272,
+      "samples": 24000,
+      "queue_s": 0.05666600586846471,
+      "starved_s": 0,
+      "sound_start_s": 8.461654492886737,
+      "sound_end_s": 9.461654492886737
+    },
+    {
+      "arrival_s": 9.303115208866075,
+      "samples": 20160,
+      "queue_s": 0.1585392840206623,
+      "starved_s": 0,
+      "sound_start_s": 9.461654492886737,
+      "sound_end_s": 10.293196159553403
+    },
+    {
+      "arrival_s": 11.388749168021604,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 1.0870946751348676,
+      "sound_start_s": 11.800082501354938,
+      "sound_end_s": 12.388749168021604
+    },
+    {
+      "arrival_s": 12.423559503862634,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.03481033584102988,
+      "sound_start_s": 12.423559503862634,
+      "sound_end_s": 13.423559503862634
+    },
+    {
+      "arrival_s": 13.436440544901416,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.012881041038781404,
+      "sound_start_s": 13.436440544901416,
+      "sound_end_s": 14.436440544901416
+    },
+    {
+      "arrival_s": 14.39660198497586,
+      "samples": 28800,
+      "queue_s": 0.03983855992555618,
+      "starved_s": 0,
+      "sound_start_s": 14.436440544901416,
+      "sound_end_s": 15.440607211568082
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, Understood, stopping the count now. What would you like to talk about instead?",
+  "responses": [
+    {
+      "done_s": 5.402023539878428,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.462114420020953,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you."
+    },
+    {
+      "done_s": 7.374012612970546,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 8.405313218943775,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three,"
+    },
+    {
+      "done_s": 9.303395166993141,
+      "samples": 116160,
+      "transcript": " Hello, I can hear you. One, two, three,"
+    },
+    {
+      "done_s": 11.389305607881397,
+      "samples": 140160,
+      "transcript": " Hello, I can hear you. One, two, three, Understood, stopping"
+    },
+    {
+      "done_s": 12.423949058866128,
+      "samples": 164160,
+      "transcript": " Hello, I can hear you. One, two, three, Understood, stopping the count now. What"
+    },
+    {
+      "done_s": 13.436667101923376,
+      "samples": 188160,
+      "transcript": " Hello, I can hear you. One, two, three, Understood, stopping the count now. What would you like to talk about"
+    },
+    {
+      "done_s": 14.397208509035408,
+      "samples": 216960,
+      "transcript": " Hello, I can hear you. One, two, three, Understood, stopping the count now. What would you like to talk about instead?"
+    }
+  ],
+  "connect_to_ready_ms": 801.13,
+  "max_send_lag_ms": 1.85,
+  "input_sha256": "225eeb83098a99f3e916a706584c818e53e0c47cd9253ef641a27852ee0f3469",
+  "output_sha256": "1ffa74316560f35fff36e86be13e660408523d89c67a670cab638e3763b4de8a"
+}
