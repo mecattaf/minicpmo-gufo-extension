@@ -1,0 +1,182 @@
+{
+  "caller_last_active_s": 11.2375,
+  "first_sound_s": 5.890328044346844,
+  "gap_ms": -5347.17,
+  "max_starved_ms": 1944.95,
+  "peak_queued_ms": 162.46,
+  "chunks": [
+    {
+      "arrival_s": 5.481494711013511,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.890328044346844,
+      "sound_end_s": 6.481494711013511
+    },
+    {
+      "arrival_s": 6.5483210938982666,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.06682638288475573,
+      "sound_start_s": 6.5483210938982666,
+      "sound_end_s": 7.5483210938982666
+    },
+    {
+      "arrival_s": 7.457980760838836,
+      "samples": 24000,
+      "queue_s": 0.09034033305943012,
+      "starved_s": 0,
+      "sound_start_s": 7.548362760564933,
+      "sound_end_s": 8.548321093898267
+    },
+    {
+      "arrival_s": 8.492086269892752,
+      "samples": 24000,
+      "queue_s": 0.05623482400551438,
+      "starved_s": 0,
+      "sound_start_s": 8.548321093898267,
+      "sound_end_s": 9.548321093898267
+    },
+    {
+      "arrival_s": 9.385858834022656,
+      "samples": 22080,
+      "queue_s": 0.16246225987561047,
+      "starved_s": 0,
+      "sound_start_s": 9.548321093898267,
+      "sound_end_s": 10.427737760564932
+    },
+    {
+      "arrival_s": 12.413267457857728,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 1.9449463639594615,
+      "sound_start_s": 12.90185079119106,
+      "sound_end_s": 13.413267457857728
+    },
+    {
+      "arrival_s": 13.511365248821676,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.09809779096394777,
+      "sound_start_s": 13.511365248821676,
+      "sound_end_s": 14.511365248821676
+    },
+    {
+      "arrival_s": 14.456406796816736,
+      "samples": 24000,
+      "queue_s": 0.05495845200493932,
+      "starved_s": 0,
+      "sound_start_s": 14.511448582155008,
+      "sound_end_s": 15.511365248821676
+    },
+    {
+      "arrival_s": 15.488499637925997,
+      "samples": 24000,
+      "queue_s": 0.0228656108956784,
+      "starved_s": 0,
+      "sound_start_s": 15.511365248821676,
+      "sound_end_s": 16.511365248821676
+    },
+    {
+      "arrival_s": 16.505865062819794,
+      "samples": 24000,
+      "queue_s": 0.005500186001881957,
+      "starved_s": 0,
+      "sound_start_s": 16.511365248821676,
+      "sound_end_s": 17.511365248821676
+    },
+    {
+      "arrival_s": 17.45312548498623,
+      "samples": 24000,
+      "queue_s": 0.058239763835445046,
+      "starved_s": 0,
+      "sound_start_s": 17.511365248821676,
+      "sound_end_s": 18.511365248821676
+    },
+    {
+      "arrival_s": 18.47223865496926,
+      "samples": 24000,
+      "queue_s": 0.03912659385241568,
+      "starved_s": 0,
+      "sound_start_s": 18.511365248821676,
+      "sound_end_s": 19.511365248821676
+    },
+    {
+      "arrival_s": 19.398525089025497,
+      "samples": 20160,
+      "queue_s": 0.11284015979617834,
+      "starved_s": 0,
+      "sound_start_s": 19.511365248821676,
+      "sound_end_s": 20.09128191548834
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, four The capital of France is Paris. It is located in the north central part of the country along the Seine River.",
+  "responses": [
+    {
+      "done_s": 5.482018659822643,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.5485592528712,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you."
+    },
+    {
+      "done_s": 7.458231854951009,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 8.492278582882136,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three,"
+    },
+    {
+      "done_s": 9.386130115017295,
+      "samples": 118080,
+      "transcript": " Hello, I can hear you. One, two, three, four"
+    },
+    {
+      "done_s": 12.413846659939736,
+      "samples": 142080,
+      "transcript": " Hello, I can hear you. One, two, three, four The capital"
+    },
+    {
+      "done_s": 13.511608336819336,
+      "samples": 166080,
+      "transcript": " Hello, I can hear you. One, two, three, four The capital of France is Paris."
+    },
+    {
+      "done_s": 14.45663120993413,
+      "samples": 190080,
+      "transcript": " Hello, I can hear you. One, two, three, four The capital of France is Paris. It is"
+    },
+    {
+      "done_s": 15.48874555202201,
+      "samples": 214080,
+      "transcript": " Hello, I can hear you. One, two, three, four The capital of France is Paris. It is located in the north"
+    },
+    {
+      "done_s": 16.50615245499648,
+      "samples": 238080,
+      "transcript": " Hello, I can hear you. One, two, three, four The capital of France is Paris. It is located in the north central part of the country"
+    },
+    {
+      "done_s": 17.453392928931862,
+      "samples": 262080,
+      "transcript": " Hello, I can hear you. One, two, three, four The capital of France is Paris. It is located in the north central part of the country along the"
+    },
+    {
+      "done_s": 18.472466205013916,
+      "samples": 286080,
+      "transcript": " Hello, I can hear you. One, two, three, four The capital of France is Paris. It is located in the north central part of the country along the Seine River."
+    },
+    {
+      "done_s": 19.399013520916924,
+      "samples": 306240,
+      "transcript": " Hello, I can hear you. One, two, three, four The capital of France is Paris. It is located in the north central part of the country along the Seine River."
+    }
+  ]
+}

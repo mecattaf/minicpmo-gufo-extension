@@ -147,3 +147,51 @@ noise, and score missed corrections and false takeovers. Use repeated
 timings, listener judgments and hardware loopback before setting a
 service objective. The present comparison measures a synthetic voice
 over loopback, with no acoustic echo or microphone capture.
+
+## Retest with Token2Wav graph capture disabled
+
+On the same machine we ran the same four phases per quant and the
+interruption through the packaged host.
+The assistant PCM matched the initial captures byte for byte in all ten
+cases. The delivery times changed. See the [timelines](results) named
+`live4-*.json` and `live8-*.json`.
+
+| Lead | Q4 first sound gap | Q8 first sound gap | Q4 longest empty queue | Q8 longest empty queue |
+| --- | ---: | ---: | ---: | ---: |
+| 0 ms | 1,410 ms | 1,406 ms | 65 ms | 146 ms |
+| 250 ms | 2,067 ms | 2,114 ms | 3 ms | 0 ms |
+| 500 ms | 1,813 ms | 2,018 ms | 0 ms | 1,033 ms |
+| 750 ms | 1,534 ms | 1,743 ms | 15 ms | 10 ms |
+
+Median first sound was 1.67 s for Q4 and 1.88 s for Q8. The interrupted
+answers took 2.415 and 2.523 s respectively to yield. After the correction,
+the new answer began after 1.664 and 1.700 s. The largest Q8 delivery gap
+occurred on the third speech unit of the 500 ms trial. It took 2,002 ms
+including 1,609 ms of LLM decode and 148 ms of Token2Wav. The renderer
+change addresses one cause of stalls. This trace shows a separate problem
+earlier in inference. Four trials cannot estimate the rate of that failure.
+
+## Does the WAV repeat part of France?
+
+Listen to [Q4](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/france-q4.wav)
+or [Q8](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/france-q8.wav).
+Each file plays the same opening of the answer twice. First comes the right
+channel of the published stereo clip. After a short pause, the same speech
+plays with the original PCM chunks joined directly. The second version
+starts at 4.44 s for Q4 and 4.51 s for Q8. The caller has stopped by this
+point. [The comparison script](compare.py) verifies the samples against the
+model output before generating the comparison. The gapless version retains
+every generated sample, including internal pauses. It is an offline control.
+
+The original Q4 render inserted 97 ms of silence at 13.383 s and 393 ms at
+15.480 s. Q8 inserted 61 ms at 13.453 s, 28 ms at 14.514 s, and 471 ms at
+15.543 s. Those boundaries can split a sound. They are separate from any
+pronunciation issue already in the generated audio. Neither clip duplicated
+a speech chunk. The transcript in both cases says “The capital of France is
+Paris.” Text alone cannot settle how the model pronounced the transition.
+
+In the retest the long third gap disappeared. Total underflow inside
+the Paris reply was 98 ms for Q4 and 126 ms for Q8. A 150 ms initial
+playback buffer would cover both of these replies, adding 150 ms of delay
+unless it overlaps leading silence. This is a calculation for those two
+traces, not a guarantee or a change to the original recordings.

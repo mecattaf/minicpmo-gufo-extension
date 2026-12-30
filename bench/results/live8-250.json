@@ -1,0 +1,78 @@
+{
+  "caller_last_active_s": 4.762791666666667,
+  "first_sound_s": 6.876953134275352,
+  "gap_ms": 2114.16,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 79.91,
+  "chunks": [
+    {
+      "arrival_s": 6.588369800942019,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 6.876953134275352,
+      "sound_end_s": 7.547578134275352
+    },
+    {
+      "arrival_s": 7.537026138976216,
+      "samples": 24000,
+      "queue_s": 0.05134366196580231,
+      "starved_s": 0,
+      "sound_start_s": 7.716286467608685,
+      "sound_end_s": 8.588369800942019
+    },
+    {
+      "arrival_s": 8.582137923920527,
+      "samples": 24000,
+      "queue_s": 0.0062318770214915276,
+      "starved_s": 0,
+      "sound_start_s": 8.588369800942019,
+      "sound_end_s": 9.588369800942019
+    },
+    {
+      "arrival_s": 9.53701920202002,
+      "samples": 24000,
+      "queue_s": 0.051350598921999335,
+      "starved_s": 0,
+      "sound_start_s": 9.588369800942019,
+      "sound_end_s": 10.588369800942019
+    },
+    {
+      "arrival_s": 10.508459710981697,
+      "samples": 28800,
+      "queue_s": 0.07991008996032178,
+      "starved_s": 0,
+      "sound_start_s": 10.588369800942019,
+      "sound_end_s": 11.785078134275352
+    }
+  ],
+  "lead_ms": 250,
+  "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+  "responses": [
+    {
+      "done_s": 6.589120757067576,
+      "samples": 24000,
+      "transcript": " One, two,"
+    },
+    {
+      "done_s": 7.53754580905661,
+      "samples": 48000,
+      "transcript": " One, two, three, four,"
+    },
+    {
+      "done_s": 8.582493935944512,
+      "samples": 72000,
+      "transcript": " One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.537166178924963,
+      "samples": 96000,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine,"
+    },
+    {
+      "done_s": 10.508684454951435,
+      "samples": 124800,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    }
+  ]
+}

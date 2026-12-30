@@ -1,0 +1,78 @@
+{
+  "caller_last_active_s": 5.262791666666667,
+  "first_sound_s": 7.0062245254771165,
+  "gap_ms": 1743.43,
+  "max_starved_ms": 9.56,
+  "peak_queued_ms": 223.57,
+  "chunks": [
+    {
+      "arrival_s": 6.597641192143783,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 7.0062245254771165,
+      "sound_end_s": 7.597641192143783
+    },
+    {
+      "arrival_s": 7.538381612161174,
+      "samples": 24000,
+      "queue_s": 0.05925957998260856,
+      "starved_s": 0,
+      "sound_start_s": 7.597641192143783,
+      "sound_end_s": 8.597641192143783
+    },
+    {
+      "arrival_s": 8.607201585080475,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.009560392936691642,
+      "sound_start_s": 8.607201585080475,
+      "sound_end_s": 9.607201585080475
+    },
+    {
+      "arrival_s": 9.58905625808984,
+      "samples": 24000,
+      "queue_s": 0.018145326990634203,
+      "starved_s": 0,
+      "sound_start_s": 9.607201585080475,
+      "sound_end_s": 10.606451585080475
+    },
+    {
+      "arrival_s": 10.38363308715634,
+      "samples": 20160,
+      "queue_s": 0.22356849792413414,
+      "starved_s": 0,
+      "sound_start_s": 10.607576585080475,
+      "sound_end_s": 11.440534918413809
+    }
+  ],
+  "lead_ms": 750,
+  "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+  "responses": [
+    {
+      "done_s": 6.598213381133974,
+      "samples": 24000,
+      "transcript": " One, two,"
+    },
+    {
+      "done_s": 7.538673733128235,
+      "samples": 48000,
+      "transcript": " One, two, three, four,"
+    },
+    {
+      "done_s": 8.607587604084983,
+      "samples": 72000,
+      "transcript": " One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.589314525015652,
+      "samples": 96000,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 10.3840225210879,
+      "samples": 116160,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    }
+  ]
+}

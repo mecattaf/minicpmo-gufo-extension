@@ -17,6 +17,8 @@ At eight seconds the synthetic caller cuts in to ask about France.
 The stereo renders preserve the measured WebSocket output timing and
 overlap. The caller is louder on the left and the model on the right.
 Both voices are synthetic. Playback assumes no extra device buffering.
+These first captures include underruns. [Compare the answer with the raw
+model audio](bench/CONVERSATION.md#does-the-wav-repeat-part-of-france).
 
 ## Choose weights
 
@@ -36,8 +38,8 @@ method](bench/README.md) for per-unit measurements and transcripts.
 This short conversation does not establish a general quality ranking.
 
 On a separate [WebSocket timing test](bench/CONVERSATION.md), the median
-gap from caller speech end to first audible reply was **1.70 s for Q4 and
-1.89 s for Q8** over four start offsets. Use those gaps to judge
+gap from caller speech end to first audible reply was **1.67 s for Q4 and
+1.88 s for Q8** over four start offsets. Use those gaps to judge
 responsiveness. Both models can sustain a conversation and both still
 take time to yield when interrupted.
 
