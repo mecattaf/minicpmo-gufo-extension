@@ -5,6 +5,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import sys
 import time
 import wave
 from pathlib import Path
@@ -233,6 +234,8 @@ class Responses:
             check(response, id=reply["id"])
             status = response["status"]
             reply.update(done_s=now, status=status, usage=response.get("usage"))
+            if "timings" in response:
+                reply["timings"] = response["timings"]
             self.active = None
             if status not in ("completed", "cancelled"):
                 raise ValueError(response.get("status_details", status))
@@ -383,7 +386,7 @@ async def stream(ws, args, name, steps, report, responses, *, events=None):
                     row["backlog_ms"] = 1000 * (now - row["seq"])
                 if processed_count % 30 == 0:
                     print(name, "processed", processed_count, "context", event.get("context_tokens"),
-                          "elapsed", round(now, 2), flush=True)
+                          "elapsed", round(now, 2), file=sys.stderr, flush=True)
             elif kind.startswith("response."):
                 if not processed_count:
                     raise ValueError("response before first processed event")

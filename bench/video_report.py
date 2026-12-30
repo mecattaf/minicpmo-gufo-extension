@@ -20,7 +20,8 @@ from socket_replay import digest, fixture
 
 CASES = ("video-base video-360-1 video-540-1 video-720-1 video-1080-1 "
          "video-1080-2 video-1080-4 video-720-2 video-720-4").split()
-MODES = {"video": CASES, "reverse": CASES[::-1], "low": ["video-540-1", "video-1080-1"]}
+MODES = {"video": CASES, "reverse": CASES[::-1], "low": ["video-540-1", "video-1080-1"],
+         "batch": ["video-1080-1", "video-1080-2", "video-1080-4"]}
 VISUAL = re.compile(r"packed image encoded in\s+([\d.]+) ms by vision \((\d+) chunks, (\d+) total tokens")
 UNIT = re.compile(r"\[mcpmo-unit\] (seq=\d+ .*?total_ms=[\d.]+)")
 

@@ -16,13 +16,17 @@
 +an active response. Providers must be rebuilt against the new header.
 --- /dev/null
 +++ b/include/gufo/ext/changes/0.3/voice-duplex-receipts.md
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,26 @@
 +# Duplex capabilities, picture detail and asynchronous input receipts
 +
 +Rebuild providers with this VoiceConversation revision. duplex_capabilities()
 +returns the current session features before session.created and after each
 +successful Configure. Only providers with nonzero duplex_unit_samples()
 +advertise these features. Keep the existing default methods when unsupported.
++
++session_instructions indicates setup guidance. typed_text accepts ordinary
++user input within the stream. server_voice indicates a provider-managed
++voice configured outside the socket. These imply no style guarantee.
 +
 +Annotation.image_max_slices is an optional per-picture limit. Zero means
 +the configured default. When a client provides a value, require a picture
@@ -121,7 +125,7 @@
    /// Applies to the next turn; instructions and tools rebuild the context.
    virtual bool Configure(const Settings& settings, std::string* error) = 0;
    /// Mono samples at the input rate of the conversation; the first append
-@@ -238,6 +248,65 @@
+@@ -238,6 +248,68 @@
      *error = "this conversation cannot delete items";
      return false;
    }
@@ -135,6 +139,9 @@
 +    int image_default_slices{}, image_max_slices{};
 +    bool application_events{}, tool_receipts{}, interrupt{};
 +    bool audio_output{}, text_output{};
++    /// Text guidance at setup and ordinary typed input during the stream.
++    /// No promise of delivery style, speaker similarity or timing.
++    bool session_instructions{}, typed_text{}, server_voice{};
 +  };
 +  virtual DuplexCapabilities duplex_capabilities() const noexcept { return {}; }
 +  struct Annotation {
@@ -202,7 +209,7 @@
 +#[cfg(test)]
 +use base64::encode_base64;
 +pub use host::Host;
-+pub use units::{Annotation, DuplexCapabilities, Processed};
++pub use units::{Annotation, DuplexCapabilities, Processed, ResponseTiming};
  
  pub const SAMPLE_RATE: u32 = 24_000;
  /// One user turn holds at most two minutes of audio.
@@ -391,7 +398,20 @@
              return Err(Closed);
          }
          Ok((active.settings.clone(), active.response_id.clone()))
-@@ -558,6 +558,9 @@
+@@ -554,10 +554,22 @@
+         outcome: &ResponseOutcome,
+         send: &mut dyn FnMut(&str) -> bool,
+     ) -> Result<(), Closed> {
++        self.finish_response(outcome, None, send)
++    }
++
++    fn finish_response(
++        &self,
++        outcome: &ResponseOutcome,
++        timing: Option<ResponseTiming>,
++        send: &mut dyn FnMut(&str) -> bool,
++    ) -> Result<(), Closed> {
+         let mut state = self.state.lock().expect("session lock");
          let Some(mut active) = state.active_response.take() else {
              return Err(Closed);
          };
@@ -401,7 +421,7 @@
          let status = if !outcome.ok {
              "failed"
          } else if outcome.cancelled {
-@@ -672,7 +675,11 @@
+@@ -672,7 +684,11 @@
          for call in &outcome.calls {
              let call_item = self.shared.next_item_id();
              let index = output.len() as i64;
@@ -414,7 +434,15 @@
              let mut entry = Object::new();
              push_member(&mut entry, "id", Value::String(call_item.clone()));
              push_member(&mut entry, "object", Value::String("realtime.item".to_string()));
-@@ -772,6 +779,16 @@
+@@ -748,6 +764,7 @@
+                 num_i64(outcome.input_tokens.saturating_add(outcome.output_tokens)),
+             );
+             set_member(&mut active.response, "usage", Value::Object(usage));
++            units::set_timing(&mut active.response, &state, timing);
+             if !active.reasoning.is_empty() {
+                 set_member(&mut active.response, "reasoning", Value::String(active.reasoning));
+             }
+@@ -772,6 +789,16 @@
              .as_object()
              .ok_or_else(|| DispatchError::Protocol("event must be an object".to_string()))?;
          let kind = member_str(obj, "type");
@@ -431,7 +459,7 @@
          match kind {
              "session.update" => {
                  check_members(obj, &["type", "event_id", "session"], "event")?;
-@@ -912,6 +929,12 @@
+@@ -912,6 +939,12 @@
                          set_member(next_obj, name, value.clone());
                      }
                  }
@@ -444,7 +472,7 @@
                  if settings.reasoning && settings.audio_output {
                      return Err(DispatchError::Protocol(
                          "reasoning applies to text output_modalities".to_string(),
-@@ -943,6 +966,9 @@
+@@ -943,6 +976,9 @@
                      host.on_vad_settings(vad);
                  }
                  state.config = next;
@@ -454,7 +482,7 @@
                  let ev = self
                      .shared
                      .simple_event("session.updated", Some(("session", state.config.clone())));
-@@ -1033,17 +1059,51 @@
+@@ -1033,17 +1069,51 @@
                  state.previous_item = before;
                  self.emit_deleted(latest, host)
              }
@@ -507,7 +535,7 @@
                  if !host.send_event(&ev) {
                      return Err(DispatchError::Closed);
                  }
-@@ -1080,7 +1140,12 @@
+@@ -1080,7 +1150,12 @@
                  let item_kind = member_str(item_obj, "type");
                  // System items only change the instructions, so they may
                  // arrive while the user speaks.
@@ -521,7 +549,7 @@
                  } else {
                      return Err(DispatchError::Protocol(
                          "commit or clear the audio buffer before adding an item".to_string(),
-@@ -1111,6 +1176,11 @@
+@@ -1111,6 +1186,11 @@
                          return Err(DispatchError::Protocol(
                              "function_call_output needs call_id and a string output".to_string(),
                          ));
@@ -533,7 +561,7 @@
                      }
                      if state.outputs.len() >= MAX_PENDING_OUTPUTS {
                          return Err(DispatchError::Protocol(
-@@ -1158,6 +1228,11 @@
+@@ -1158,6 +1238,11 @@
                      return Err(DispatchError::Protocol(
                          "message content must be a list".to_string(),
                      ));
@@ -545,7 +573,7 @@
                  }
                  flush_outputs(state, host)?;
                  let mut text = String::new();
-@@ -1717,35 +1792,6 @@
+@@ -1717,35 +1802,6 @@
          .ok_or_else(|| "audio must be base64 PCM16 (mono, 24 kHz)".to_string())
  }
  
@@ -581,7 +609,7 @@
  fn parse_output_tokens(value: &Value) -> Result<usize, String> {
      if value.as_str() == Some("inf") {
          return Ok(MAX_OUTPUT_TOKENS);
-@@ -2061,9 +2107,44 @@
+@@ -2061,9 +2117,47 @@
          delete_fails: bool,
          recorded_bytes: usize,
          no_response_options: bool,
@@ -604,6 +632,9 @@
 +                interrupt: true,
 +                audio_output: true,
 +                text_output: true,
++                session_instructions: true,
++                typed_text: true,
++                server_voice: false,
 +            }
 +        }
 +        fn queue_event(&mut self, id: &str, _: &str) -> Result<(), String> {
@@ -626,7 +657,7 @@
          fn send_event(&mut self, json: &str) -> bool {
              self.events.push(json.to_string());
              true
-@@ -2095,6 +2176,7 @@
+@@ -2095,6 +2189,7 @@
  
          fn clear_audio(&mut self) -> Result<(), String> {
              self.cleared_calls += 1;
@@ -634,7 +665,7 @@
              self.audio_bytes = 0;
              Ok(())
          }
-@@ -2146,6 +2228,8 @@
+@@ -2146,6 +2241,8 @@
              encode_base64(&vec![1u8; bytes])
          )
      }
@@ -643,7 +674,7 @@
  
      // Open WebUI 0.13 voice calls: input transcription, a voice, server turn
      // detection that waits for response.create, and deletion of rejected
-@@ -2709,6 +2793,7 @@
+@@ -2709,6 +2806,7 @@
              input_tokens: 4,
              output_tokens: 2,
              calls: vec![FunctionCall {
@@ -739,7 +770,7 @@
 +}
 --- /dev/null
 +++ b/src/protocol/realtime_voice/src/session/tests/duplex.rs
-@@ -0,0 +1,681 @@
+@@ -0,0 +1,733 @@
 +use super::*;
 +
 +#[test]
@@ -887,6 +918,55 @@
 +    session
 +        .handle_client_event(raw.as_bytes(), !host.audio_bytes.is_multiple_of(48_000), host)
 +        .unwrap()
++}
++
++#[test]
++fn provider_times_are_final_only_and_require_fixed_units() {
++    let finish = |fixed: bool, t: ResponseTiming| {
++        let (session, mut host) = if fixed {
++            fixed_units()
++        } else {
++            (Session::new("live".into(), "voice".into()), FakeHost::default())
++        };
++        host.duplex_ready = Some(true);
++        assert!(dispatch(&session, &mut host, &append_event(48_000)));
++        let mut send = |event: &str| host.send_event(event);
++        session.response_start(&mut send).unwrap();
++        session.response_text(" Hi!", &mut send).unwrap();
++        session.response_audio(&[0, 0], &mut send).unwrap();
++        session
++            .response_finish_with_timing(
++                &ResponseOutcome {
++                    ok: true,
++                    cancelled: false,
++                    incomplete: false,
++                    input_tokens: 1,
++                    output_tokens: 1,
++                    calls: Vec::new(),
++                    failure: String::new(),
++                },
++                Some(t),
++                &mut send,
++            )
++            .unwrap();
++        let done = host.events.pop().unwrap();
++        assert_eq!(event_type(&done), "response.done");
++        assert!(host.events.iter().all(|e| !e.contains(r#""timings""#)));
++        done
++    };
++    let t = ResponseTiming { first_text_ms: 11.25, first_audio_ms: 18.5, total_ms: 20.25 };
++    let done = finish(true, t);
++    assert!(done.contains(r#""first_text_ms":11.25"#));
++    assert!(done.contains(r#""first_audio_ms":18.5"#));
++    assert!(done.contains(r#""total_ms":20.25"#));
++    assert!(!finish(false, t).contains(r#""timings""#));
++    for total_ms in [0.0, -1.0, f64::INFINITY, f64::NAN] {
++        assert!(!finish(true, ResponseTiming { total_ms, ..t }).contains(r#""timings""#));
++    }
++    let partial =
++        finish(true, ResponseTiming { first_text_ms: f64::NAN, first_audio_ms: -1.0, ..t });
++    assert!(partial.contains(r#""total_ms":20.25"#));
++    assert!(!partial.contains("first_text_ms") && !partial.contains("first_audio_ms"));
 +}
 +
 +#[test]
@@ -1316,6 +1396,9 @@
 +        r#""image_default_slices":1"#,
 +        r#""image_max_slices":6"#,
 +        r#""application_events":false"#,
++        r#""session_instructions":true"#,
++        r#""typed_text":true"#,
++        r#""server_voice":false"#,
 +        r#""tool_receipts":false"#,
 +        r#""interrupt":true"#,
 +        r#""output_modalities":["audio","text"]"#,
@@ -1423,7 +1506,7 @@
 +}
 --- /dev/null
 +++ b/src/protocol/realtime_voice/src/session/units.rs
-@@ -0,0 +1,471 @@
+@@ -0,0 +1,515 @@
 +//! Optional fixed-size duplex units. Only accepted audio advances the clock.
 +
 +use super::*;
@@ -1442,6 +1525,9 @@
 +    pub interrupt: bool,
 +    pub audio_output: bool,
 +    pub text_output: bool,
++    pub session_instructions: bool,
++    pub typed_text: bool,
++    pub server_voice: bool,
 +}
 +
 +#[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -1453,6 +1539,35 @@
 +    pub listen_only: bool,
 +    pub interrupt: bool,
 +    pub image_max_slices: i32,
++}
++
++/// Provider elapsed times for a single fixed-size duplex reply. These
++/// exclude transport and playback. Negative first-output times are absent.
++#[derive(Debug, Clone, Copy)]
++pub struct ResponseTiming {
++    pub first_text_ms: f64,
++    pub first_audio_ms: f64,
++    pub total_ms: f64,
++}
++
++pub(super) fn set_timing(response: &mut Object, state: &State, timing: Option<ResponseTiming>) {
++    // The early processed receipt may precede speech synthesis.
++    // A zero total is the default for providers without measurements.
++    if state.units.is_some()
++        && let Some(t) = timing
++        && t.total_ms.is_finite()
++        && t.total_ms > 0.0
++    {
++        let mut times = Object::new();
++        for (key, ms) in [("first_text_ms", t.first_text_ms), ("first_audio_ms", t.first_audio_ms)]
++        {
++            if (0.0..=t.total_ms).contains(&ms) {
++                push_member(&mut times, key, num_f64(ms));
++            }
++        }
++        push_member(&mut times, "total_ms", num_f64(t.total_ms));
++        set_member(response, "timings", Value::Object(times));
++    }
 +}
 +
 +#[derive(Debug)]
@@ -1482,6 +1597,15 @@
 +}
 +
 +impl Session {
++    pub fn response_finish_with_timing(
++        &self,
++        outcome: &ResponseOutcome,
++        timing: Option<ResponseTiming>,
++        send: &mut dyn FnMut(&str) -> bool,
++    ) -> Result<(), Closed> {
++        self.finish_response(outcome, timing, send)
++    }
++
 +    /// Called once on opening a conversation, before session.created.
 +    pub fn configure_duplex(&self, host: &dyn Host) {
 +        if host.duplex_reply_ready().is_none() {
@@ -1553,6 +1677,9 @@
 +            ("application_events", c.application_events),
 +            ("tool_receipts", c.tool_receipts),
 +            ("interrupt", c.interrupt),
++            ("session_instructions", c.session_instructions),
++            ("typed_text", c.typed_text),
++            ("server_voice", c.server_voice),
 +        ] {
 +            push_member(&mut fields, name, Value::Bool(value));
 +        }
@@ -1947,7 +2074,7 @@
      return ok;
    });
  }
-@@ -248,6 +249,103 @@
+@@ -248,6 +249,109 @@
                  });
            },
        .respond = Respond,
@@ -1964,11 +2091,17 @@
 +      .duplex_capabilities =
 +          [](void* context) noexcept {
 +            const auto c = Of(context).conversation->duplex_capabilities();
-+            return GufoAudioDuplexCapabilities{
-+                c.vision,           c.image_default_slices,
-+                c.image_max_slices, c.application_events,
-+                c.tool_receipts,    c.interrupt,
-+                c.audio_output,     c.text_output};
++            return GufoAudioDuplexCapabilities{c.vision,
++                                               c.image_default_slices,
++                                               c.image_max_slices,
++                                               c.application_events,
++                                               c.tool_receipts,
++                                               c.interrupt,
++                                               c.audio_output,
++                                               c.text_output,
++                                               c.session_instructions,
++                                               c.typed_text,
++                                               c.server_voice};
 +          },
 +      .queue_event =
 +          [](void* context, GufoServeBytes id, GufoServeBytes text,
@@ -2053,7 +2186,7 @@
  
 --- a/src/serving/audio/include/gufo/audio.h
 +++ b/src/serving/audio/include/gufo/audio.h
-@@ -270,8 +270,35 @@
+@@ -270,8 +270,38 @@
    bool (*cancelled)(void* call);
    /* A function the reply calls, once the reply is complete. */
    void (*on_tool_call)(void* call, GufoServeBytes name,
@@ -2070,6 +2203,9 @@
 +  bool interrupt;
 +  bool audio_output;
 +  bool text_output;
++  bool session_instructions;
++  bool typed_text;
++  bool server_voice;
 +} GufoAudioDuplexCapabilities;
 +
 +typedef struct GufoAudioProcessed {
@@ -2090,7 +2226,7 @@
  
  /* The model's side of one spoken conversation. `open` runs on the thread that
   * serves the socket, before all others, which run on a second thread, one at a
-@@ -318,6 +345,23 @@
+@@ -318,6 +348,23 @@
                             const GufoAudioConversationSettings* settings,
                             const GufoAudioReplyEvents* events,
                             GufoAudioReply* reply, const GufoAudioSink* sink);
@@ -2116,7 +2252,7 @@
  typedef enum GufoAudioInput {
 --- a/src/serving/audio/src/voice_socket.rs
 +++ b/src/serving/audio/src/voice_socket.rs
-@@ -77,8 +77,41 @@
+@@ -77,8 +77,44 @@
      pub on_audio:
          unsafe extern "C" fn(call: *mut c_void, samples: *const f32, sample_count: usize) -> bool,
      pub cancelled: unsafe extern "C" fn(call: *mut c_void) -> bool,
@@ -2141,6 +2277,9 @@
 +    pub interrupt: bool,
 +    pub audio_output: bool,
 +    pub text_output: bool,
++    pub session_instructions: bool,
++    pub typed_text: bool,
++    pub server_voice: bool,
 +}
 +
 +#[repr(C)]
@@ -2160,7 +2299,7 @@
  }
  
  type SimpleFn = unsafe extern "C" fn(*mut c_void, *const GufoAudioSink) -> GufoAudioCall;
-@@ -164,6 +197,47 @@
+@@ -164,6 +200,47 @@
              sink: *const GufoAudioSink,
          ) -> GufoAudioCall,
      >,
@@ -2208,7 +2347,7 @@
  }
  
  fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-@@ -189,6 +263,20 @@
+@@ -189,6 +266,20 @@
      events: VecDeque<(Event, usize)>,
      bytes: usize,
      closing: bool,
@@ -2229,7 +2368,7 @@
  }
  
  /// Turn detection as the client set it, and how often it did.
-@@ -257,17 +345,24 @@
+@@ -257,17 +348,24 @@
          self.send(&self.session.error_event(message, "", "invalid_request"))
      }
  
@@ -2264,7 +2403,7 @@
      }
  
      fn push_audio(&self, pcm: &[u8]) -> bool {
-@@ -330,6 +425,7 @@
+@@ -330,6 +428,7 @@
          let responding = shared.responding.load(SeqCst);
          match shared.session.classify_client_event(&raw, settings.is_some(), responding) {
              ClientDecision::Error(event) => shared.send(&event),
@@ -2272,7 +2411,7 @@
              ClientDecision::Cancel => {
                  shared.cancel.store(true, SeqCst);
                  true
-@@ -339,7 +435,7 @@
+@@ -339,7 +438,7 @@
              }
              ClientDecision::Queue => {
                  let bytes = raw.len();
@@ -2281,10 +2420,29 @@
              }
          }
      }
-@@ -633,6 +729,128 @@
-         self.shared.send(json)
+@@ -623,7 +722,15 @@
+             calls,
+             failure: result.err().map(reason).unwrap_or_default(),
+         };
+-        shared.session.response_finish(&outcome, &mut |json| shared.send(json)).is_ok()
++        let timing = session::ResponseTiming {
++            first_text_ms: reply.first_text_ms,
++            first_audio_ms: reply.first_audio_ms,
++            total_ms: reply.total_ms,
++        };
++        shared
++            .session
++            .response_finish_with_timing(&outcome, Some(timing), &mut |json| shared.send(json))
++            .is_ok()
      }
+ }
  
+@@ -631,6 +738,131 @@
+ impl Host for Worker<'_> {
+     fn send_event(&mut self, json: &str) -> bool {
+         self.shared.send(json)
++    }
++
 +    fn duplex_reply_ready(&self) -> Option<bool> {
 +        let check = self.model.0.duplex_reply_ready?;
 +        let mut ready = false;
@@ -2316,6 +2474,9 @@
 +            interrupt: c.interrupt,
 +            audio_output: c.audio_output,
 +            text_output: c.text_output,
++            session_instructions: c.session_instructions,
++            typed_text: c.typed_text,
++            server_voice: c.server_voice,
 +        }
 +    }
 +
@@ -2405,12 +2566,10 @@
 +                )
 +            })
 +            .map_err(reason)
-+    }
-+
+     }
+ 
      fn configure(&mut self, settings: &Settings) -> Result<(), String> {
-         let model = self.model;
-         if !settings.voice.is_empty() {
-@@ -826,6 +1044,7 @@
+@@ -826,6 +1058,7 @@
          let shared = self.shared;
          shared.stopping.load(SeqCst)
              || shared.cancel.load(SeqCst)
@@ -2418,7 +2577,7 @@
              || !self.sent.load(SeqCst)
              || shared.interrupting.load(SeqCst)
      }
-@@ -876,14 +1095,23 @@
+@@ -876,14 +1109,23 @@
      call: *mut c_void,
      name: GufoServeBytes,
      arguments: GufoServeBytes,
@@ -2448,7 +2607,7 @@
          Some(())
      });
  }
-@@ -928,6 +1156,7 @@
+@@ -928,6 +1170,7 @@
          std::thread::scope(|threads| {
              let _stop = Stop(shared);
              let worker = Worker { shared, model, service, turn: Vec::new(), committed: Vec::new() };
@@ -2456,7 +2615,7 @@
              let work = move || {
                  let finished = guard(false, move || {
                      worker.run();
-@@ -971,4 +1200,22 @@
+@@ -971,4 +1214,22 @@
          assert_eq!(refuse_nth(1, || encoded(&samples, &refused)), (None, true));
          assert!(refused.load(SeqCst));
      }

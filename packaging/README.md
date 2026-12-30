@@ -21,7 +21,7 @@ against libomni in C++17 and presents a small separate interface to the
 Gufo module. Leave the build and prefix directories in place after install.
 
 ```bash
-git -C omni apply ../ext/packaging/{igpu,gufo-qwen4,diagnostics,tts-head,fc-listen,frame-reuse,reply-snapshot,fc-window-option,t2w-finalized}.patch
+git -C omni apply ../ext/packaging/{igpu,gufo-qwen4,diagnostics,tts-head,fc-listen,frame-reuse,reply-snapshot,fc-window-option,t2w-finalized,vision-ubatch}.patch
 nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash ext/packaging/configure.sh
 nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash -ec '
   cmake -S ext/native -B native-build -G Ninja -DCMAKE_BUILD_TYPE=Release \

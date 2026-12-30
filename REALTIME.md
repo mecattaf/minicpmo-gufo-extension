@@ -213,6 +213,9 @@ A missing field means the client cannot rely on that feature.
 
 | Capability | Meaning in this provider |
 | --- | --- |
+| `session_instructions` | Set the prompt at session setup before sending audio. |
+| `typed_text` | Send text on a microphone unit, including during a quiet observation. |
+| `server_voice` | The server selects the reference WAV and cache at startup. |
 | `vision` | Server loaded the vision encoder. Audio-only sessions can still delegate work. |
 | `image_default_slices`, `image_max_slices` | Default and ceiling for a single picture. Zero when vision is off. |
 | `application_events`, `tool_receipts` | Available after explicitly selecting a session with tools. Both start false. |
@@ -303,3 +306,22 @@ it emits its first audio. Cancelling a later callback must preserve
 that newer input. For tool sessions and text output there is no native
 reply rollback. Continue using the interrupt control to end an ongoing
 spoken turn.
+
+## Keep clocks separate
+
+In the packaged provider a spoken turn can generate several
+`response.done` events. Join successive deltas by turn in receive order.
+Preserve whitespace and punctuation. A final audio-only unit can finish
+the turn. Do not speak input annotations or tool arguments. In text
+mode, forward only the assistant text deltas to an external renderer.
+Keep its playback queue separate so an interruption can clear it.
+
+An optional `response.done.response.timings` object records native work
+on this unit. `total_ms` includes the final synthesis step. When available,
+`first_text_ms` and `first_audio_ms` mark the first provider output of
+each type relative to the same unit's processing start. Missing or
+invalid measurements are omitted. Treat a missing field as unknown.
+These clocks exclude waiting in the input queue, network transit and
+playback. Do not add them to a client wall-clock time without a shared
+origin. Measure receipt times locally and count PCM samples for audio
+duration. There are no word-level alignments.

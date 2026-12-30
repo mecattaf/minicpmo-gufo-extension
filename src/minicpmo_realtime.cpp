@@ -81,6 +81,7 @@ public:
     caps.image_max_slices = slice_limit_;
     caps.application_events = caps.tool_receipts = !session_.tools.empty();
     caps.interrupt = caps.audio_output = caps.text_output = true;
+    caps.session_instructions = caps.typed_text = caps.server_voice = true;
     return caps;
   }
   bool QueueEvent(const std::string& id, const std::string& text,
@@ -426,6 +427,16 @@ std::unique_ptr<ext::AsrRunner> Create(const ext::AsrRunnerOptions& options,
       return {};
     }
     config.speak_threshold = threshold;
+  }
+  if (const auto* t =
+          ext::FindOption<double>(opts, "--minicpmo-tts-temperature")) {
+    if (!(*t >= 0.1 && *t <= 2.0) || std::getenv("OMNI_TTS_GREEDY")) {
+      Fail(error,
+           "use a speech temperature from 0.1 to 2 with "
+           "OMNI_TTS_GREEDY unset");
+      return {};
+    }
+    config.tts_temperature = static_cast<float>(*t);
   }
   if (const auto* prompt =
           ext::FindOption<std::string>(opts, "--minicpmo-system"))

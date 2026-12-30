@@ -9,9 +9,8 @@ import argparse
 import asyncio
 import json
 import re
-from urllib.parse import urlsplit
 
-from events import consumption, queued, reject, require, update
+from events import check_url, consumption, queued, reject, require, update
 from quiet import INSTRUCTIONS, replay, socket_tools
 
 
@@ -95,7 +94,8 @@ if __name__ == "__main__":
     parser.add_argument("--url", default="ws://127.0.0.1:19067/v1/realtime")
     parser.add_argument("--mode", choices=["audio", "text"], default="text")
     args = parser.parse_args()
-    url = urlsplit(args.url)
-    if not url.port or url.port == 8731 or args.url != f"ws://127.0.0.1:{url.port}/v1/realtime":
-        parser.error("use a dedicated loopback Gufo test port")
-    print(json.dumps(asyncio.run(run(args))))
+    check_url(parser, args.url)
+    try:
+        print(json.dumps(asyncio.run(run(args))))
+    except Exception as error:
+        raise SystemExit(f"context check failed ({type(error).__name__})") from None

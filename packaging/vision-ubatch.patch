@@ -1,0 +1,18 @@
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -6559,7 +6559,14 @@
+         ctx_params.n_ctx                = params->n_ctx;
+         // Duplex mode prefills one frame per call; cap n_ubatch at one frame.
+         if (media_type == 2) {
+-            const uint32_t duplex_ubatch = fc_mode ? 2048u : (uint32_t) kDuplexPrefillUbatch;
++            uint32_t duplex_ubatch = fc_mode ? 2048u : (uint32_t) kDuplexPrefillUbatch;
++            // A tiled desktop can produce 444 visual embeddings in one unit.
++            if (!fc_mode) {
++                if (const char *v = std::getenv("MCPMO_VISION_UBATCH")) {
++                    if (std::string(v) == "256") duplex_ubatch = 256;
++                    if (std::string(v) == "512") duplex_ubatch = 512;
++                }
++            }
+             ctx_params.n_ubatch = std::min<uint32_t>(ctx_params.n_ubatch, duplex_ubatch);
+         }
+         ctx_llama = llama_new_context_with_model(model, ctx_params);

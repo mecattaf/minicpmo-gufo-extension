@@ -46,3 +46,6 @@ ffmpeg -v error -nostdin -n -i "$dest/assets/ref_audio_en.wav" \
 
 Return to the extension root with `cd ..` and use the same path for
 `weights` in the [launch examples](../README.md#install).
+
+For a different speaker, [prepare a matching five-step template](../VOICE.md)
+in a separate directory. Keep the vendor GGUFs unchanged.

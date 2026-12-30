@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "minicpmo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api_version": ">= 0.3.141",
   "entry": "minicpmo_register",
   "registration_target": "gufo_minicpmo",
@@ -78,7 +78,7 @@
       "id": "minicpm-o-5.5-q4-k-m",
       "provider": "minicpmo-duplex",
       "license": "Apache-2.0",
-      "description": "MiniCPM-o 5.5 Q4_K_M, full-duplex speech with gufo speak --mode chat and /v1/realtime",
+      "description": "MiniCPM-o 5.5 Q4_K_M, live speech, vision and tools. Tuning guide https://github.com/mecattaf/minicpmo-gufo-extension/blob/main/TUNING.md",
       "components": [
         {
           "role": "weights",
@@ -107,7 +107,7 @@
       "id": "minicpm-o-5.5-q8-0",
       "provider": "minicpmo-duplex",
       "license": "Apache-2.0",
-      "description": "MiniCPM-o 5.5 Q8_0, full-duplex speech with gufo speak --mode chat and /v1/realtime",
+      "description": "MiniCPM-o 5.5 Q8_0, live speech, vision and tools. Tuning guide https://github.com/mecattaf/minicpmo-gufo-extension/blob/main/TUNING.md",
       "components": [
         {
           "role": "weights",
@@ -143,7 +143,7 @@
       "providers": [
         "minicpmo-realtime"
       ],
-      "help": "Reference WAV for continuous speech on /v1/realtime"
+      "help": "Audio prompt WAV. Pair it with a five-step speaker cache for a custom voice"
     },
     {
       "name": "--minicpmo-startup-listen",
@@ -166,6 +166,17 @@
         "minicpmo-realtime"
       ],
       "help": "Use binary turn onset above this probability (0 to 1 exclusive, omit for native sampling)"
+    },
+    {
+      "name": "--minicpmo-tts-temperature",
+      "type": "number",
+      "commands": [
+        "serve asr"
+      ],
+      "providers": [
+        "minicpmo-realtime"
+      ],
+      "help": "Speech code sampling temperature (0.1 to 2, native default 0.8)"
     },
     {
       "name": "--minicpmo-system",

@@ -1,0 +1,69 @@
+# MiniCPM-o 5.5 for Gufo 0.2.0
+
+Talk, type and send camera or screen images on one continuous microphone
+stream. The model can observe silently, speak with its native voice, or
+return text to another speech renderer. Both official GGUF decoders,
+**Q4_K_M** and **Q8_0**, use the same interface.
+
+**Spend a few minutes with the [tuning guide](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/TUNING.md).**
+Try talking over a reply, reading a small number on your own screen
+and correcting a request while a tool runs. Start with Q4 and a single
+picture slice. Try Q8 on the same conversation before choosing.
+
+## Results on Strix Halo
+
+Framework Desktop, Ryzen AI Max+ 395, Radeon 8060S, 128 GB shared
+memory, Linux, Gufo 0.45.0 with the packaged host patch. Measurements
+on 30 December 2026 used paced synthetic inputs on loopback. The
+qualification series spans development builds, with the larger prefill
+batch repeated on the 0.2.0 candidate.
+
+| Workload or measure | Q4_K_M | Q8_0 |
+| --- | ---: | ---: |
+| Voice only, prefill / decode tok/s | 298 / 54.9 | 229 / 42.6 |
+| 1080p overview, 1 fps, prefill / decode tok/s | 459 / 50.9 | 433 / 39.5 |
+| 1080p overview, 1 fps, final lag | 274 ms | 348 ms |
+| Detailed 1080p, 0.5 fps, final lag at batch cap 128 → 512 | 1321 → 296 ms | 1041 → 285 ms |
+| Four short visual questions, median end of caller to first signal | 1.53 s | 1.68 s |
+| 915 s walkthrough, p95 completion lag | 275 ms | 275 ms |
+| Walkthrough, peak process RSS | 19.98 GiB | 34.63 GiB |
+
+The throughput rows use 16-second counting trials and a 16,384-token
+context. Prefill counts mixed model inputs. Decode includes control
+tokens. The vision encoder and speech renderer have separate costs.
+The walkthrough was mostly quiet and used 59 pictures. Both kept up,
+but Q4 missed one spoken correction that Q8 answered.
+
+Detailed 1080p at 1 fps still built up a backlog. Cropping solved a small
+text task both decoders missed at overview detail. With ordinary voice
+interruption, old speech continued for about 2.6 s in one replay on
+both models. A scripted interrupt reduced this to about 1.2–1.3 s with
+the playback queue draining. For an explicit stop, flush playback locally.
+
+[Video sweep and raw results](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/VIDEO.md) ·
+[Mixed input, interruptions and tools](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/DUPLEX.md) ·
+[Transport measurements](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/TRANSPORT.md)
+
+## What applications can use
+
+- Timestamp one picture per second of audio, choose its detail and
+  attach typed input. The application supplies the pixels.
+- Queue application updates independently of tool calls and correlate
+  consumption by ID. Declare tools at setup to enable these events.
+  The client owns tool permissions and execution.
+- Choose native PCM or text per connection. Keep model instructions
+  independent of the speaker WAV and five-step decoder cache. Matched
+  voice caches improved speaker similarity in a small Q4 test.
+- Request delivery in plain language. Slower requests lengthened all
+  eight paired examples. Exact pauses and word timings are unavailable.
+
+[Install](https://github.com/mecattaf/minicpmo-gufo-extension/tree/v0.2.0#install) ·
+[Realtime contract](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/REALTIME.md) ·
+[Speaker setup](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/VOICE.md) ·
+[Prosody tests](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/PROSODY.md)
+
+This is a source release for Linux gfx1151. The Nix build pins Gufo
+0.45.0 and applies its matching host changes. Stock 0.45.0 supports
+the CLI route only. The [upstream PR](https://github.com/gufo-org/gufo/pull/2707)
+covers continuous voice. Additional capabilities here require the
+packaged host. Weights and personal voice assets are separate.

@@ -11,6 +11,13 @@ It registers `minicpmo-duplex` for `gufo speak --mode chat` and
 weights and one persistent conversation per stream. No separate inference
 server, Python model runtime or cloud account is needed.
 
+**Read the [tuning guide](TUNING.md) before choosing settings for an application.**
+Test a correction, a busy screen and a delayed tool result with your
+own input. A shorter startup delay, a more detailed picture or a large
+context can each change how a conversation feels. See the [release
+notes and measurements](RELEASES.md), [live API](REALTIME.md) and
+[voice setup](VOICE.md).
+
 **Hear the interruption** — [Q4_K_M](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/duplex-q4.wav)
 and [Q8_0](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/duplex-q8.wav).
 At eight seconds the synthetic caller cuts in to ask about France.
@@ -65,7 +72,9 @@ the download. Keep the official filenames. Point `--model` at a single
 GGUF when both are installed.
 The speech stack uses eight shared components. Both downloads together
 with the optional vision component use 57.34 GiB. Choose a reference voice
-you have permission to use.
+you have permission to use. The WAV is an audio prompt. The renderer
+loads a separate five-step speaker template from the model directory.
+[Prepare a matching pair](VOICE.md) to change both.
 
 ```bash
 weights="$HOME/models/MiniCPM-o-5_5-gguf"

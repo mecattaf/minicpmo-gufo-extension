@@ -20,6 +20,7 @@ struct Config {
     std::string system;
     std::uint32_t seed = 42;
     int startup_listen = 3;
+    std::optional<float> tts_temperature; // native O5 speech-code sampler only
     std::optional<float> speak_threshold; // absent: sample the native decision token
 };
 

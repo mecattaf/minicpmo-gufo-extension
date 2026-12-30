@@ -145,6 +145,9 @@ struct Duplex::Impl {
             const char *graphs = std::getenv("MCPMO_T2W_GRAPHS");
             ctx->token2wav_session->t2w.set_cuda_graphs(graphs && std::string(graphs) == "1");
         }
+        // O5 reads this at the start of each talker unit. Configure it
+        // once before the first audio submission, as in the native server.
+        if (config.tts_temperature) ctx->tts_temperature = *config.tts_temperature;
         ctx->force_listen_count = config.startup_listen;
         if (config.speak_threshold) {
             ctx->ls_binary = true;

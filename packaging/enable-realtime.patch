@@ -3,7 +3,7 @@
 @@ -2,7 +2,7 @@
    "schema": 1,
    "name": "minicpmo",
-   "version": "0.1.0",
+   "version": "0.2.0",
 -  "api_version": ">= 0.3.138",
 +  "api_version": ">= 0.3.141",
    "entry": "minicpmo_register",
@@ -32,7 +32,7 @@
        "serving": {
          "hip": true
        }
-@@ -116,5 +132,73 @@
+@@ -116,5 +132,84 @@
          }
        ]
      }
@@ -47,7 +47,7 @@
 +      "providers": [
 +        "minicpmo-realtime"
 +      ],
-+      "help": "Reference WAV for continuous speech on /v1/realtime"
++      "help": "Audio prompt WAV. Pair it with a five-step speaker cache for a custom voice"
 +    },
 +    {
 +      "name": "--minicpmo-startup-listen",
@@ -70,6 +70,17 @@
 +        "minicpmo-realtime"
 +      ],
 +      "help": "Use binary turn onset above this probability (0 to 1 exclusive, omit for native sampling)"
++    },
++    {
++      "name": "--minicpmo-tts-temperature",
++      "type": "number",
++      "commands": [
++        "serve asr"
++      ],
++      "providers": [
++        "minicpmo-realtime"
++      ],
++      "help": "Speech code sampling temperature (0.1 to 2, native default 0.8)"
 +    },
 +    {
 +      "name": "--minicpmo-system",

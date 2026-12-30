@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import time
 import traceback
+from urllib.parse import urlsplit
 
 from endurance import unit
 from quiet import INSTRUCTIONS, RELEASE, replay, socket_tools
@@ -351,6 +352,15 @@ async def run(args, result):
                           for row in report["units"]]
 
 
+def check_url(parser, url):
+    try:
+        port = urlsplit(url).port
+    except ValueError:
+        port = None
+    if not port or port == 8731 or url != f"ws://127.0.0.1:{port}/v1/realtime":
+        parser.error("use a dedicated loopback Gufo test port")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="ws://127.0.0.1:19067/v1/realtime")
@@ -367,6 +377,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="new compact JSON file")
     parser.set_defaults(cancel=False)
     args = parser.parse_args()
+    check_url(parser, args.url)
     if not args.legacy and not (args.fc_wav and (args.no_vision or args.camera)):
         parser.error("supply --fc-wav and either --camera or --no-vision")
     result = {"completed": False}

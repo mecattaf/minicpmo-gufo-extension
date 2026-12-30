@@ -1,0 +1,1 @@
+{"model": "minicpm-o-5.5-q8-0", "mode": "text", "body_bytes": 1024, "queued": 12, "consumed": 11, "context_tokens": [692, 978, 1264, 1550, 1836, 2122, 2408, 2694, 2980, 3266, 3552], "failed_seq": 12, "failure": "context_full", "clear_sample_start": 264000, "rejected_after_clear": true, "unconsumed_id": "limit-12", "reset_consumed": ["limit-12"], "reset_tokens": 692}

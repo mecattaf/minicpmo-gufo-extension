@@ -219,4 +219,94 @@ The separate Q4 control passed the same input through an 8,192-token
 window as fast as possible. Occupancy fell at units 281, 464, 645 and
 825. The final answers survived, but Q4 missed the spoken correction
 there as well. A sliding context can forget old facts. Keep task state
-outside the session. Tool-enabled runs require a separate check.
+outside the session. See [the separate tool-enabled runs](#accelerated-endurance-with-tools-enabled) below.
+
+## DIVE application events and delayed tool results
+
+Each row is **one paced 24-second replay** in 20 ms packets. The client
+sent a spoken Paris request, received a weather call in unit 2 and asked
+for two plus two in unit 4. Both models answered four. Units 6–14 stayed
+quiet with no new calls. The client sent a typed correction (maple) in
+unit 6 with an optional one-slice red ball picture. The first independent
+update (green) queued in 6 and was consumed in 7. Unit 10 consumed both
+the second update (tiger) and the simulated forecast (snow), with separate
+receipts in `consumed_events` and `consumed_results`.
+
+Unit 15 asked for the facts. Times start at the **end** of unit 15.
+**Add 1,000 ms to measure from the start of the request.** First fact measures the
+first assistant text delta completing any expected word. FIFO signal
+estimates the first active sample (−42 dBFS) in immediate playback.
+It can precede the spoken fact and excludes device latency.
+
+| Decoder | Output | Picture | First fact (ms) | FIFO signal (ms) |
+| --- | --- | --- | ---: | ---: |
+| Q4_K_M | Audio | No | 417 | 934 |
+| Q4_K_M | Audio | Yes | 425 | 942 |
+| Q4_K_M | Text | No | 367 | — |
+| Q4_K_M | Text | Yes | 385 | — |
+| Q8_0 | Audio | No | 495 | 1,162 |
+| Q8_0 | Audio | Yes | 503 | 1,170 |
+| Q8_0 | Text | No | 454 | — |
+| Q8_0 | Text | Yes | 451 | — |
+
+All eight replies contained all applicable words. A match can include
+a guess or negation. No unit completed over a second late. Audio runs
+paired `interrupt` in unit 6 with a simulated local cut that discarded
+1.31–1.74 s of queued and later-arriving old PCM. Zero old samples
+played after the cut in that simulation. Text runs emitted no PCM.
+
+Unpaced checks rejected malformed, duplicate and excess updates. The
+eight-slot queue preserved order across clear and interruption. After
+disconnect with seven updates pending, the new socket rejected a stale
+result before the next call. Once the same call ID recurred, **the client**
+blocked the old callback by socket identity. The older host rejected
+the event with `invalid_request`.
+
+With 4,096 context cells and sliding disabled, both decoders queued
+twelve 1,024-byte updates and consumed eleven. Unit 12 hit `context_full`.
+Clear did not restore the session. A fresh socket consumed the retried
+ID. A queue acknowledgement alone cannot confirm delivery.
+
+[Replay instructions](fc/README.md) · [Q4](results/realtime/events4.jsonl) ·
+[Q8](results/realtime/events8.jsonl) · [Older host](results/realtime/legacy4-legacy.json) ·
+[Q4 limit](results/realtime/bottom4-event-limit.json) · [Q8 limit](results/realtime/bottom8-event-limit.json)
+
+## Accelerated endurance with tools enabled
+
+These unpaced audio runs test context capacity. The full replay used a
+24-unit spoken Paris exchange, 900 quiet walkthrough units with typed
+notes and 59 pictures, then a 24-unit typed Oslo exchange. The client
+supplied synthetic results eight units after each call.
+
+| Decoder | Context | Units completed | Peak cells | Wall time | Outcome |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [Q4_K_M](results/realtime/toolswalk4-toolsfast.jsonl) | 32,768 | 948 | 23,792 | 304 s | Snow, rain |
+| [Q8_0](results/realtime/toolswalk8-toolsfast.jsonl) | 32,768 | 948 | 23,790 | 290 s | Snow, rain |
+| [Q4_K_M control](results/realtime/toolslimit-toolsshort.jsonl) | 8,192 | 298 | 7,671 | 88 s | Snow, then `context_full` at 299 |
+
+No run showed a drop in occupied cells. The short control exhausted its
+context during observation, before Oslo. All three rejected duplicate
+results. Fresh sockets rejected stale IDs, started at 426 cells and
+answered the repeated Paris request correctly.
+
+## Camera, desktop and mixed pictures
+
+Each decoder received seven paced scenes at the default detail setting.
+Across 129 seconds per decoder, no unit completed over a second late.
+Both identified the red ball after quiet observation and described
+left-to-right motion. Both missed the small desktop ID. Cropping just
+the relevant area worked on both.
+
+We then repeated three cases at six slices. Both read 7284 from the
+whole desktop and returned 7284 and red from a composite image.
+When the inputs alternated, Q4 gave both answers and Q8 gave the
+ball color alone. The six-slice composite took 16 of 19 units over
+a second on Q4 and 11 of 19 on Q8, including time queued. A single
+composite or alternating pictures must share one input slot.
+Two independent simultaneous video streams are unsupported.
+
+These are synthetic fixtures. Compare the returned text and completion
+lag for [Q4 default](results/realtime/desk4.jsonl),
+[Q8 default](results/realtime/desk8.jsonl),
+[Q4 detailed](results/realtime/detail4.jsonl) and
+[Q8 detailed](results/realtime/detail8.jsonl).
