@@ -55,7 +55,10 @@ unit and uses API 0.3.138. Both transports use the native duplex engine.
 ## Live images and functions
 
 The flake sets a default `OMNI_SLICE_CAP=9`. This is a ceiling.
-Only `--minicpmo-max-slices` requests extra detail. If launching with the SDK
+The default request is one slice. A client can request more on a
+[single picture](../REALTIME.md#ask-for-detail-once). An explicit
+`--minicpmo-max-slices` sets the default and limits all requests to that value.
+If launching with the SDK
 directly, set the same environment variable **before** starting Gufo.
 Upstream otherwise caps every explicit request at one.
 
@@ -80,7 +83,26 @@ actual recovery. `MCPMO_DEVICE_SNAPSHOT=1` selects the candidate and
 For the socket, the provider forwards assistant text while the speech
 worker is still running. Set `MCPMO_WAIT_FOR_PCM=1` to compare with
 waiting for speech before publishing text. The audio callback is drained
-before another unit even if the client cancels.
+before another unit even if the client cancels. Units acknowledging
+consumption of an independent update or a tool result wait for successful
+completion first. This limits early captions on those units.
+
+[t2w-finalized.patch](t2w-finalized.patch) checks the native vocoder's
+host-side finalization flag directly. The previous accessor materialized
+a snapshot of the vocoder state just to read that flag. The change keeps
+the same streaming path, audio callbacks and final tail handling.
+
+[fc-window-option.patch](fc-window-option.patch) leaves tool sessions on
+the standard cache policy unless `OMNI_O5_FC_WINDOW=1` is set at launch.
+The experiment trims completed exchanges using the native O5 window.
+Outstanding calls, unfinished replies and pending parser feedback can
+defer trimming until the context fills. Trimming does not remove host-side
+token history or guarantee recall. Keep it off for ordinary use.
+
+For synthetic measurements only, `MCPMO_PROFILE_UNITS=1` sends unit
+sequence numbers, decisions, image status, evaluation counters and
+durations to stderr. Keep the full process log private. See the
+[frame-rate tests](../bench/VIDEO.md) for what the counters mean.
 
 ## Kernel selection
 

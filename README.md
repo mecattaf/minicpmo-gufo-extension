@@ -135,8 +135,9 @@ holding playback, ducking volume and interrupting an answer.
 
 For pictures, install the matching [vision file](models/README.md).
 Start the same server with `--minicpmo-vision`. For occasional fine
-desktop detail try `--minicpmo-max-slices 6`. More tiles cost time and
-context. A tight crop can be faster.
+desktop detail, set `image_max_slices` to 6 on just that picture.
+More tiles cost time and context. A tight crop can be faster.
+[See how resolution and update rate interact](bench/VIDEO.md).
 
 Connect to `ws://127.0.0.1:19067/v1/realtime` without an intent.
 After `session.created`, configure output, instructions and tools before the
@@ -155,7 +156,8 @@ picture, typed text and listening controls on that same sample clock.
 - Gufo 0.45.0 is the floor. Stock v0.45.0 supports continuous CLI input.
   [Gufo #2707](https://github.com/gufo-org/gufo/pull/2707) proposes the
   continuous socket. This checkout also needs the follow-up for annotations,
-  unit receipts and asynchronous tool results. The flake carries both in
+  unit receipts and asynchronous tool results, plus the separate change for
+  [application updates and detail selection](REALTIME.md#application-events-and-per-picture-detail). The flake carries both in
   the [release patch](packaging/gufo-0.45-duplex.patch). A separate
   [main patch](packaging/gufo-main-duplex.patch) targets a8c1d609.
   Use one matching patch and rebuild the module against that host.

@@ -61,9 +61,10 @@ cases below use a separate instruction.
   input uses `input_audio_buffer.annotate`, with synthetic capture time at
   the start of the addressed second. Late and future images get their
   own rejected events. The correct unit retains its other inputs.
-- `--no-vision` expects a disabled-image receipt from a server without
-  vision enabled. The optional fixture `slices` field requests a
-  per-picture maximum. Run with `OMNI_SLICE_CAP=6` for the inspection replay.
+- For `socket_replay.py`, `--no-vision` expects a disabled-image receipt
+  for an unhinted picture on a server without vision. A slice hint needs
+  enabled vision and actual image bytes. For a conversation that sends
+  no pictures at all, see [the delegation test](fc/README.md#application-updates-and-delayed-results).
 - `--repeat 2 --cases repeat` sends two cycles in one connection and
   shifts image targets with the audio clock. Expect left, right, left,
   right in each cycle. Each cycle includes new pictures. The `hold`
@@ -84,6 +85,46 @@ cases below use a separate instruction.
   default caller sends 480 samples every 20 ms, including silence, with
   a concurrent reader. One final clear drains the ordered event stream
   after the last complete unit.
+
+## Change detail within one conversation
+
+The optional fixture field `slices` becomes `image_max_slices` in the
+timestamped annotation. It applies to that picture only. Inspect
+`session.duplex.image_default_slices` and `image_max_slices` before using
+it. The processed receipt gives the applied maximum, or zero when no
+picture was accepted. Actual tiling depends on image geometry.
+
+For [detail_session.py](detail_session.py), use the [packaged host](../README.md#install)
+with the per-picture hooks, [vision weights](../models/README.md) and
+the `model` and `voice` variables from the installation example. Start
+one dedicated server. Leave `--minicpmo-max-slices` unset so the default
+stays at one while the ceiling is six.
+
+```sh
+OMNI_SLICE_CAP=6 gufo serve asr --model "$model" --minicpmo-voice "$voice" \
+  --minicpmo-vision --context 16384 --host 127.0.0.1 --port 19067
+```
+
+In a second terminal at the extension root, reuse the fixture directory
+from [Run](#run). The client expects `assets/changed.png` from the current
+generator. Use a fresh directory for each capture.
+
+```sh
+python3 bench/detail_session.py --fixtures /tmp/mixed-input --port 19067 \
+  --label "cap 6 audio" --mode audio --out detail-audio > detail-audio.jsonl
+python3 bench/detail_session.py --fixtures /tmp/mixed-input --port 19067 \
+  --label "cap 6 text" --mode text --fast --out detail-text > detail-text.jsonl
+```
+
+The client rejects a run if an invalid hint or an application update
+without tools succeeds. The first four units send identical pixels with
+limits 1, 6, 6 and 1. A crop and a missing frame follow. A later sequence
+changes the screen and returns to the default. Inspect `applied` for
+unit numbers and limits. Check image IDs and capture times in
+`inspection.json` inside the output directory. Compare `questions[].text`
+with the expected build IDs 7284 and 5932. The script records the answers
+for review. Only paced audio with signal has a measurable `gap_ms`.
+Use the server's encoder diagnostics to check frame reuse separately.
 
 ## Review pictures and the long walk
 
@@ -175,8 +216,11 @@ lookup for Paris. Relative to the issuing unit, it asks a second question
 at +2, optionally corrects the request at +5 and sends a synthetic result
 at +8. It checks matching IDs, a receipt, rejection of unknown and repeated
 results, and whether the public transcript contains markup or the private
-sentinel. A receipt proves acceptance. Check whether the spoken answer
-changed as requested. No external task is created or cancelled.
+sentinel. The item acknowledgement proves queuing. To check consumption
+on specific units and delivery during quiet observation, use the
+[application update tests](fc/README.md#application-updates-and-delayed-results).
+Check whether the spoken answer changed as requested. No external task
+is created or cancelled.
 
 ## Exercise the example controls
 
