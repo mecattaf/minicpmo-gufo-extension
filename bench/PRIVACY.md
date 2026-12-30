@@ -11,13 +11,12 @@ or playback, executes no tools and reads no existing application logs.
 
 Use a free GPU on the test host. The full check requires Python 3.11 or
 later and websockets 16 or 17. From the extension root, run the following
-inside a disposable test environment. On the Strix coordinator the local
-runtime wrapper takes the render node as shown.
+inside a disposable test environment with access to the GPU. The
+script requires no microphone or speaker.
 
 ```bash
-weights="$HOME/models/minicpmo"
-~/.local/bin/runtime-test --allow-gpu /dev/dri/renderD128 -- \
-  python3 -B bench/privacy.py --gufo "$PWD/result/bin/gufo" \
+weights="$HOME/models/MiniCPM-o-5_5-gguf"
+python3 -B bench/privacy.py --gufo "$PWD/result/bin/gufo" \
   --model "$weights/MiniCPM-o-5_5-Q4_K_M.gguf" \
   --voice "$weights/assets/ref_audio_en_16k.wav"
 ```

@@ -1,0 +1,71 @@
+Adapted from Luna, Amperthorpe/llama-omni-strix 7a1814b, MIT.
+
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -4575,11 +4575,16 @@
+         if (graph->is_enabled()) {
+             const bool graph_compatible = ggml_cuda_graph_check_compability(cgraph);
+             if (graph_compatible) {
++                static const bool early = [] {
++                    const char * flag = getenv("MCPMO_HIP_GRAPH_WARMUP");
++                    return flag && !strcmp(flag, "1");
++                }();
++                const bool seen_variant = early && variant_keys && !graph->node_props.empty();
+                 const bool properties_changed = ggml_cuda_graph_update_required(cuda_ctx, cgraph, graph_key);
+ 
+                 if (!graph->warmup_complete) {
+                     // Warmup: need at least 2 calls with no property change on the 2nd call
+-                    if (!properties_changed) {
++                    if (!properties_changed || seen_variant) {
+                         graph->warmup_complete = true;
+                         GGML_LOG_DEBUG("%s: CUDA graph warmup complete\n", __func__);
+                         use_cuda_graph = true;
+@@ -4588,7 +4593,7 @@
+                     // else: properties changed or first call - execute directly (use_cuda_graph stays false)
+                 } else {
+                     // Post-warmup: normal CUDA graph operation
+-                    if (properties_changed && variant_keys && graph->instance != nullptr && graph->n_stable_launches >= 2) {
++                    if (properties_changed && variant_keys && graph->instance != nullptr && (early || graph->n_stable_launches >= 2)) {
+                         // OMNI EXTENSION: a replayed variant changed only its shapes/pointers
+                         // (same structure, e.g. KV length): capture and update right away.
+                         use_cuda_graph = true;
+Optional APM graph counters only. Layers over amper-663.patch or the baseline.
+
+--- a/tools/omni/audition.cpp
++++ b/tools/omni/audition.cpp
+@@ -11,6 +11,7 @@
+ #include <algorithm>
+ #include <cassert>
+ #include <cmath>
++#include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+ #include <fstream>
+@@ -1622,6 +1623,27 @@
+         LOG_ERR("%s: ggml_backend_sched_graph_compute failed with error %d\n", __func__, status);
+         return false;
+     }
++    // Opt-in counters on the actual APM execution backend. A graph launch
++    // includes the first launch after capture. No tensor dumps or text.
++    static const bool report_graphs = [] {
++        const char * flag = std::getenv("MCPMO_APM_GRAPH_STATS");
++        return flag && !std::strcmp(flag, "1");
++    }();
++    if (report_graphs && ctx->backend != ctx->backend_cpu) {
++        auto * device = ggml_backend_get_device(ctx->backend);
++        auto * registry = device ? ggml_backend_dev_backend_reg(device) : nullptr;
++        using ReadStats = void (*)(ggml_backend_t, uint64_t *, uint64_t *);
++        auto read_stats = registry ? reinterpret_cast<ReadStats>(ggml_backend_reg_get_proc_address(
++            registry, "ggml_backend_cuda_get_graph_stats")) : nullptr;
++        if (read_stats) {
++            uint64_t captures = 0, launches = 0;
++            read_stats(ctx->backend, &captures, &launches);
++            std::fprintf(stderr, "[mcpmo-apm] iter=%d captures=%llu launches=%llu\n",
++                         (int) ctx->whisper_kv_cache.iter,
++                         (unsigned long long) captures, (unsigned long long) launches);
++        }
++    }
++
+     
+     // 阶段5：主图执行后，增加 KV cache 的 iter 计数
+     // KV cache 写入已经在图中直接完成（通过 ggml_cpy）

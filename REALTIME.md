@@ -114,7 +114,7 @@ disappear when a whole screen is scaled down.
 4. `decision_ms` measures native frame processing to the spoken decision
    and text. `total_ms` measures through the processed receipt, including
    pending tool decoding. Speaking units can still be synthesizing.
-   `response.done` carries status and usage without an updated timer.
+   Check `response.done.response.timings` for optional final durations.
    `context_tokens` estimates occupied model cache cells. Context can
    shrink after eviction. Use client timestamps for playback and network
    latency. A text delta can be ahead of the sound it describes.

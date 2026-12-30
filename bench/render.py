@@ -68,6 +68,13 @@ def render(args):
         _, speech = replay(timing, output, adaptive=True)
     else:
         speech = immediate(chunks, output) if reserve is None else buffered(chunks, output, reserve)
+    write_stereo(args.output, caller, speech)
+
+
+def write_stereo(path, caller, speech):
+    """Mix the caller toward the left and the assistant toward the right."""
+    if sys.byteorder != "little":
+        raise RuntimeError("PCM renderer requires a little-endian host")
     length = max(len(caller), len(speech))
     caller.extend(array("h", [0]) * (length - len(caller)))
     speech.extend(array("h", [0]) * (length - len(speech)))
@@ -75,7 +82,7 @@ def render(args):
     for a, b in zip(caller, speech):
         stereo.append(round((4 * a + b) / 5))
         stereo.append(round((a + 4 * b) / 5))
-    with wave.open(args.output, "wb") as out:
+    with wave.open(str(path), "wb") as out:
         out.setparams((2, 2, RATE, 0, "NONE", "not compressed"))
         out.writeframes(stereo.tobytes())
 

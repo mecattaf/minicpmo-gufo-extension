@@ -57,6 +57,35 @@ It barely changed the time of the **new** answer. The larger Q4/Q8
 difference on this answer is close to a whole model step. This single
 pair cannot establish that either decoder consistently yields faster.
 
+In a third test the example client used `--interrupt-dbfs -35` on
+the same microphone samples, with no advance cue. It discarded queued
+output and interrupted one unit. It left the following unit open.
+
+| Replay | Local trigger from onset | Queued sound discarded | Server confirmation from onset | Next signal relative to caller end |
+| --- | ---: | ---: | ---: | ---: |
+| [Q4](results/realtime/autocut4-gate.json) | 138 ms | 1380 ms | 823 ms | 283 ms early |
+| [Q8](results/realtime/autocut8-gate.json) | 138 ms | 1220 ms | 972 ms | 363 ms early |
+
+The sample clock accounts for one 20 ms microphone read before the
+first playback tick. The wall-clock trigger includes scheduling delay.
+This measures a client loop on clean input. It excludes device
+buffers. Both answered Paris, but both began *before* the question ended.
+The detector changed the playback queue and the number of quiet units.
+A fast local cut gives no guarantee of better turn-taking. To reproduce,
+run `python3 bench/interrupt_gate.py --fixtures /tmp/mixed-input` with
+the [socket fixtures](socket_README.md) and an 8192-token server.
+
+We also tried allowing a sampled listen decision during ongoing speech,
+inspired by [this native change](https://github.com/tc-mb/llama.cpp-omni/commit/4ba988d0040b0d524f1f152bc9f11e7bc678ec59).
+On both decoders the ordinary count interruption, scripted cut and
+correction produced identical PCM with and without that experiment.
+The forced pause and hold cases changed. We left the change out.
+Compare [Q4 control](results/realtime/yieldbefore4.jsonl) and
+[experiment](results/realtime/yieldafter4.jsonl), or
+[Q8 control](results/realtime/yieldbefore8.jsonl) and
+[experiment](results/realtime/yieldafter8.jsonl). Each set includes
+four paced and seven accelerated cases.
+
 A quiet hold and a cut also behaved differently when the caller said
 “lobster”. After the hold, Q4 delivered another 27,840 samples without
 new text, Q8 delivered 23,040. A cut reduced that count to zero on both.
@@ -161,6 +190,12 @@ and 1.08 s. The player did not wait for it to silence the output.
 [Q8 cancellation](results/realtime/early8.jsonl) ·
 [Q4 controls](results/realtime/controls4.json) ·
 [Q8 controls](results/realtime/controls8.json)
+
+A [Q4](results/realtime/adaptive4.json) and
+[Q8](results/realtime/adaptive8.json) repeat with adaptive buffering
+also discarded the in-flight second and answered “lobster”. The larger
+reserves increased how much queued speech the cut removed. Both passed
+the live attenuation, restoration and quiet checks.
 
 To reproduce, use the [socket runner](socket_README.md) in fast mode
 with `--cases typed left-circle right-square count-normal hold stop`,
@@ -288,6 +323,38 @@ No run showed a drop in occupied cells. The short control exhausted its
 context during observation, before Oslo. All three rejected duplicate
 results. Fresh sockets rejected stale IDs, started at 426 cells and
 answered the repeated Paris request correctly.
+
+With the [experimental function-calling window](fc/README.md#a-pending-result-across-a-context-trim)
+enabled, both [Q4](results/realtime/window4-toolsfast.jsonl) and
+[Q8](results/realtime/window8-toolsfast.jsonl) completed 948 units at
+8,192 context. Each showed nine drops in occupancy and peaked at 5,117
+cells. Both returned the expected Paris and Oslo forecasts, rejected
+duplicate results and rejected a stale ID on a new socket. This used
+accelerated input with 900 quiet units and 59 images. It tests a
+conversation that crosses several context trims. It does not show
+that a model remembers everything it observed before a trim.
+
+### A result arrives during a context trim
+
+On fresh sockets we sent 12 quiet seconds, then a request for the Paris
+weather. Both decoders requested the tool on unit 14. While that call was
+open both crossed an artificially small 820-cell threshold. The first
+visible drop occurred on unit 22 when the result arrived. Each returned
+the expected rain forecast and then snow after a reset with a different
+mock result. These were accelerated text-output tests, with no tool
+execution outside the client.
+
+| Target | Q4 before → after | Q8 before → after |
+| --- | ---: | ---: |
+| 720 | [885 → 715](results/realtime/cross4-crossing.jsonl) | [957 → 747](results/realtime/cross8-crossing.jsonl) |
+| 760 | [885 → 755](results/realtime/crossB4-crossing.jsonl) | [957 → 747](results/realtime/crossB8-crossing.jsonl) |
+
+**The 720 check failed on Q8.** The server log showed 13 of 14 units
+removed, leaving the most recent unit and the retained prompt. The
+window cannot discard the last unit to satisfy a smaller target. We kept
+that failure and repeated with a 760 target on both. Both passed.
+These thresholds belong to the [stress test](fc/README.md#a-pending-result-across-a-context-trim).
+Leave headroom for the largest tool result, pictures and answer.
 
 ## Camera, desktop and mixed pictures
 

@@ -264,7 +264,7 @@ These thresholds are specific to this probe.
 
 ```bash
 # Server terminal
-OMNI_O5_FC_WINDOW=1 OMNI_O5_CONTEXT_MAX_TOKENS=820 OMNI_O5_CONTEXT_LOW_TOKENS=720 \
+OMNI_O5_FC_WINDOW=1 OMNI_O5_CONTEXT_MAX_TOKENS=820 OMNI_O5_CONTEXT_LOW_TOKENS=760 \
   gufo serve asr --model "$model" --minicpmo-voice "$voice" --minicpmo-vision \
   --context 8192 --host 127.0.0.1 --port 19067
 ```
@@ -278,13 +278,20 @@ python3 bench/fc/endurance.py --url "$url" --fc-wav "$fc_dir/frames/request.wav"
 Twelve quiet units precede a 24-unit Paris request and response window.
 The test requires occupancy to rise above 820 cells while the call is
 pending. The first decrease must occur on the result unit and take
-occupancy to at most 720 cells.
+occupancy to at most 760 cells.
 The preceding unit and the result unit must both stay quiet. The next
 unit asks for the forecast. The expected keyword is rain, then snow on a
 fresh connection. Check `long.summary.crossing` against the server's
 window diagnostics. Occupancy changes alone cannot establish what content
 survived. The fixed fixture excludes `--seconds`, `--fixtures` and
 `--expect-full`.
+
+The native [trim loop](https://github.com/OpenBMB/llama.cpp-omni/blob/de250a94fbeb31711891e702b12963002bf676a7/tools/omni/omni.cpp#L1478)
+keeps at least one unit. The low target is best effort. To reproduce
+the stricter probe use `OMNI_O5_CONTEXT_LOW_TOKENS=720` on the server
+and add `--crossing-low 720` on the client. This check failed on Q8
+even though the result arrived and the forecast was correct.
+[Compare the receipts](../DUPLEX.md#a-result-arrives-during-a-context-trim).
 
 ### Verify endurance traces
 

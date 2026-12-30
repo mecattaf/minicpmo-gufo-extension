@@ -38,7 +38,22 @@ Detailed 1080p at 1 fps still built up a backlog. Cropping solved a small
 text task both decoders missed at overview detail. With ordinary voice
 interruption, old speech continued for about 2.6 s in one replay on
 both models. A scripted interrupt reduced this to about 1.2–1.3 s with
-the playback queue draining. For an explicit stop, flush playback locally.
+the playback queue draining. In a separate run the example headset
+client with `--interrupt-dbfs -35` flushed playback about 138 ms after
+caller onset on both. Both began the new answer early. Noise and echo
+can cause false cuts, so automatic interruption is off by default.
+
+For detailed pictures, try `MCPMO_VISION_UBATCH=512 MCPMO_MOE_TILE=16`.
+At the same 512 cap, changing the routed tile raised mixed prefill
+from 887 to 1230 tok/s on Q4 and 987 to 1201 on Q8. Each still had
+13 late units out of 16 at six slices and 1 fps. Use crops or lower
+the picture rate when speaking.
+
+In 72 accelerated speech replays, earlier GPU graph capture increased
+median wall time by about 4% for each quant. Forcing blocking GPU
+launches was slower. All configurations matched the reference PCM
+within each decoder. The [backend study](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/BACKEND.md)
+includes controls, first PCM, timing definitions and the experimental patch.
 
 [Video sweep and raw results](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/VIDEO.md) ·
 [Mixed input, interruptions and tools](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/DUPLEX.md) ·

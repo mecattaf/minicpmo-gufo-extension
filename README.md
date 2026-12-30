@@ -137,10 +137,13 @@ assistant audio only. Add `--mode text` to skip synthesis.
 For interactive use, run `python3 examples/talk.py --adaptive-buffer` with
 headphones and PipeWire. Try `/say What did
 I just ask?` then Enter. Press `l` then Enter to let the model listen
-quietly, or `x` then Enter to interrupt it. Add `--text-output` for spoken
-text with synthesis disabled. This client always opens the mic. It handles
+quietly, or `x` then Enter to interrupt it. Run `python3 examples/talk.py --text-output`
+on its own to disable synthesis. This client always opens the mic. It handles
 speech and typed messages. Use [the controls](CONTROLS.md) to choose between
-holding playback, ducking volume and interrupting an answer.
+holding playback, ducking volume and interrupting an answer. With
+headphones, try `--interrupt-dbfs -35` to discard queued speech on mic
+activity. The [measured cut](bench/DUPLEX.md#what-a-stop-sounded-like)
+took about 138 ms in a clean replay. Echo and noise can trigger it.
 
 For pictures, install the matching [vision file](models/README.md).
 Start the same server with `--minicpmo-vision`. For occasional fine
@@ -170,6 +173,12 @@ picture, typed text and listening controls on that same sample clock.
   the [release patch](packaging/gufo-0.45-duplex.patch). A separate
   [main patch](packaging/gufo-main-duplex.patch) targets a8c1d609.
   Use one matching patch and rebuild the module against that host.
+  Each speaking unit here ends a response. Group them by turn ID.
+  The revised upstream proposal groups several units into one response.
+  Its SDK differs. An API version check alone cannot establish compatibility.
+  Avoid layering these patches over an updated upstream voice API.
+- If the bundled module is missing, unset `GUFO_EXTENSIONS_DIR` before
+  starting the packaged Gufo. An inherited setting overrides its default.
 - A server admits one conversation at a time. Connections share weights.
   Each reconnect gets fresh context. Keep the socket on loopback or use a
   secure tunnel. The built-in browser page uses turn-based controls.

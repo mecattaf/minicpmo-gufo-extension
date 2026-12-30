@@ -21,7 +21,7 @@ against libomni in C++17 and presents a small separate interface to the
 Gufo module. Leave the build and prefix directories in place after install.
 
 ```bash
-git -C omni apply ../ext/packaging/{igpu,gufo-qwen4,diagnostics,tts-head,fc-listen,frame-reuse,reply-snapshot,fc-window-option,t2w-finalized,vision-ubatch}.patch
+git -C omni apply ../ext/packaging/{igpu,gufo-qwen4,diagnostics,tts-head,fc-listen,frame-reuse,reply-snapshot,fc-window-option,t2w-finalized,vision-ubatch,routed-tiles,f0-broadcast}.patch
 nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash ext/packaging/configure.sh
 nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash -ec '
   cmake -S ext/native -B native-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -116,6 +116,25 @@ operations, including wider prefills, keep GGML dispatch. The first use
 of each path logs a marker. Set `MCPMO_DISABLE_GUFO_MMQ=1` before launch
 to compare against ordinary GGML in the same build.
 
+For multi-token prefill, [routed-tiles.patch](routed-tiles.patch) keeps
+GGML's quantized matrix kernel and changes its optional tile width.
+The general selector sizes work for the busiest possible expert. Here
+each token only visits eight of 256 experts. A 478-token batch averages
+about 15 rows per expert. Gufo's Qwen4
+[RoutedTileCols](https://github.com/gufo-org/gufo/blob/3b440f2445c2901626220821dc0f0ebb7b6a52c1/src/families/qwen/qwen4exp_engine/rocm/executor_internal.hpp#L270-L280)
+uses this mean to choose a tile. We benchmark several legal widths
+with the same inputs. Each dispatch retains the original grid bound
+so a heavily used expert can process every assigned row.
+
+Set `MCPMO_MOE_TILE` before launch. The test switch accepts 16, 32, 48
+or 64. Leave it unset for GGML's selector. The override requires HIP
+gfx1151, the matching expert count, routing, matrix shapes, quantized
+types, a supported shared memory layout and 64–512 tokens. It may
+also affect prompt processing and tool sessions with matching shapes.
+Check stderr for `[mcpmo-mmq]` on first dispatch. This switch is
+independent of the Gufo one-token decode kernel. See the [video
+measurements](../bench/VIDEO.md) before tuning it.
+
 [igpu.patch](igpu.patch) lets the audio stack select ROCm integrated
 devices. [diagnostics.patch](diagnostics.patch) keeps engine timestamps
 on stderr for machine-readable Gufo output. Neither changes model weights.
@@ -152,3 +171,14 @@ It preloads the first conversation and creates each subsequent context
 from the same weights. Per-conversation KV, audio caches, sampling state
 and worker threads are destroyed on disconnect. Keep the configured
 weights and voice files available for the lifetime of the server.
+
+### Pitch prediction
+
+[f0-broadcast.patch](f0-broadcast.patch) is an opt-in optimization in the
+ROCm waveform generator. With `MCPMO_F0_BROADCAST=1`, the multiplication
+reads one contiguous F32 input plane through a zero channel stride
+instead of materializing 512 identical copies. The product and row sum
+still use their original arithmetic. Other backends and noncontiguous
+inputs retain the original repeat. This relies on the pinned GGML view
+layout and HIP multiplication kernel. Recheck PCM equality after a port.
+See the [backend measurements](../bench/BACKEND.md).

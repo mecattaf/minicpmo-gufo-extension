@@ -61,3 +61,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Optional graph experiment
+
+[early-capture.patch](bench/early-capture.patch) adapts the graph warmup
+change by Luna in [Amperthorpe/llama-omni-strix](https://github.com/Amperthorpe/llama-omni-strix/commit/7a1814bc291e00b3d37ab41293af5c2180f146f1).
+It uses the same [MIT license](https://github.com/Amperthorpe/llama-omni-strix/blob/7a1814bc291e00b3d37ab41293af5c2180f146f1/LICENSE)
+reproduced under llama.cpp-omni above. The package does not apply this experiment.

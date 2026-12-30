@@ -1,0 +1,30 @@
+--- a/tools/omni/token2wav/causal-vocoder.cpp
++++ b/tools/omni/token2wav/causal-vocoder.cpp
+@@ -309,7 +309,26 @@
+             auto * padded = pad_time(ctx, x, left - discard, layer == 0 && final ? 3 : 0);
+             auto * columns = ggml_im2col(ctx, w, padded, 1, 0, 0, 0, 1, 0, false, GGML_TYPE_F32);
+             const int64_t kernel = columns->ne[0], frames = columns->ne[1];
+-            auto * expanded = ggml_repeat_4d(ctx, columns, kernel, frames, 512, 1);
++            // The HIP multiply reads its first operand using byte strides.
++            // Broadcast the same F32 columns to all 512 channels, preserving
++            // the existing multiplication and row-reduction order.
++            static const bool broadcast = [] {
++                const char * flag = std::getenv("MCPMO_F0_BROADCAST");
++                return flag && std::strcmp(flag, "1") == 0;
++            }();
++            ggml_tensor * expanded;
++            auto * dev = broadcast && backend ? ggml_backend_get_device(backend) : nullptr;
++            auto * reg = dev ? ggml_backend_dev_backend_reg(dev) : nullptr;
++            if (reg && std::strcmp(ggml_backend_reg_name(reg), "ROCm") == 0 &&
++                ggml_is_contiguous(columns)) {
++                // ggml checks a dense allocation before applying view strides.
++                // Create one physical plane, then expose read-only aliases.
++                expanded = ggml_view_3d(ctx, columns, kernel, frames, 1, columns->nb[1], 0, 0);
++                expanded->ne[2] = 512;
++                GGML_ASSERT(ggml_nbytes(expanded) == ggml_nbytes(columns));
++            } else {
++                expanded = ggml_repeat_4d(ctx, columns, kernel, frames, 512, 1);
++            }
+             auto * weight = ggml_reshape_4d(ctx, w, kernel, 1, 512, 1);
+             x = ggml_reshape_3d(ctx, ggml_sum_rows(ctx, ggml_mul(ctx, expanded, weight)), frames, 512, 1);
+             x = ggml_add(ctx, x, ggml_reshape_3d(ctx, tensor(prefix + ".bias"), 1, 512, 1));

@@ -97,6 +97,22 @@ class VideoReport(unittest.TestCase):
         self.assertEqual(r["wall_fps"], 0)
         self.assertEqual(r["peak_outstanding_units"], 1)
 
+    def test_optional_provider_timings_match_final_profile(self):
+        path, lines = self.capture("video-base", ())
+        frames, = sessions(lines)
+        data = json.loads(path.read_text())
+        reply = data["units"][7]["reply"]
+        total = frames[7]["total_ms"]
+        reply["timings"] = dict(total_ms=total, first_audio_ms=total, first_text_ms=0)
+        path.write_text(json.dumps(data))
+        analyze(path.stem, path, frames)
+        for bad in (None, {}, dict(total_ms=total + 1), dict(total_ms=total, first_text_ms=-1),
+                    dict(total_ms=total, first_audio_ms=total + 1), dict(total_ms=True)):
+            reply["timings"] = bad
+            path.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "provider timing"):
+                analyze(path.stem, path, frames)
+
     def test_completion_and_outstanding_are_separate_from_processed(self):
         data = dict(elapsed_s=4.0, units=[
             dict(sent_s=1, processed_s=1.1, reply=dict(done_s=3.1)),

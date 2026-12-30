@@ -21,7 +21,7 @@ from socket_replay import digest, fixture
 CASES = ("video-base video-360-1 video-540-1 video-720-1 video-1080-1 "
          "video-1080-2 video-1080-4 video-720-2 video-720-4").split()
 MODES = {"video": CASES, "reverse": CASES[::-1], "low": ["video-540-1", "video-1080-1"],
-         "batch": ["video-1080-1", "video-1080-2", "video-1080-4"]}
+         "tile": ["video-1080-1"], "batch": ["video-1080-1", "video-1080-2", "video-1080-4"]}
 VISUAL = re.compile(r"packed image encoded in\s+([\d.]+) ms by vision \((\d+) chunks, (\d+) total tokens")
 UNIT = re.compile(r"\[mcpmo-unit\] (seq=\d+ .*?total_ms=[\d.]+)")
 
@@ -93,6 +93,16 @@ def check_profile(path, frame, unit):
         raise ValueError(f"{path} profile does not match server receipt at unit {unit['seq']}")
     reply = unit.get("reply")
     if reply is not None or frame["decision"] == "speak":
+        # A processed receipt can precede PCM. Only response.done carries
+        # the final provider total on hosts that advertise unit timings.
+        if reply is not None and "timings" in reply:
+            times = reply["timings"]
+            total = times.get("total_ms") if isinstance(times, dict) else None
+            if (type(total) not in (int, float) or total <= 0 or not math.isfinite(total) or
+                    not math.isclose(total, frame["total_ms"], abs_tol=.001, rel_tol=0) or
+                    any(type(times[k]) not in (int, float) or not 0 <= times[k] <= total
+                        for k in ("first_text_ms", "first_audio_ms") if k in times)):
+                raise ValueError(f"{path} invalid provider timing at unit {unit['seq']}")
         usage = (reply or {}).get("usage") or {}
         if (usage.get("input_tokens") != frame["prefill_tokens"] or
                 usage.get("output_tokens") != frame["generated_tokens"]):

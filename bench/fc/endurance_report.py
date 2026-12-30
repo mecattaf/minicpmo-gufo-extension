@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import re
 
-from endurance import LEAD, replay, score
+from endurance import LEAD, LOW, replay, score
 from receipts import ms
 
 
@@ -22,6 +22,11 @@ def review(data):
         issues.append("replay reported failures")
     if crossing and (seconds != LEAD or data["walk"] or data["expect_full"]):
         issues.append("incompatible crossing fixture")
+    # The first traces stored the requested low mark inside the summary.
+    old = data["long"].get("summary", {}).get("crossing", {}).get("low")
+    low = data.get("crossing_low", old if old is not None else LOW)
+    if crossing and (low not in (720, LOW) or old not in (None, low)):
+        issues.append("invalid crossing target")
     stale = "unknown"
     for name in ("long", "reset"):
         session = data[name]
@@ -52,7 +57,7 @@ def review(data):
         # Recompute the request, arguments, +8 result, duplicate rejection,
         # private marker and (when requested) actual first trim checks.
         try:
-            score(session, seconds, reset, crossing)
+            score(session, seconds, reset, crossing, low if low in (720, LOW) else LOW)
         except ValueError as exc:
             issues.append(f"{name} transaction or answer check failed")
             # Only publish text after the replay's private marker check.

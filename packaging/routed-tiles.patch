@@ -1,0 +1,49 @@
+--- a/ggml/src/ggml-cuda/mmq.cuh
++++ b/ggml/src/ggml-cuda/mmq.cuh
+@@ -4,7 +4,10 @@
+ #include "vecdotq.cuh"
+ #include "mma.cuh"
+ 
++#include <atomic>
+ #include <climits>
++#include <cstdlib>
++#include <cstring>
+ #include <cstdint>
+ 
+ using namespace ggml_cuda_mma;
+@@ -4081,6 +4084,35 @@
+             ntiles_x_best = ntiles_x;
+         }
+     }
++
++#if defined(GGML_USE_HIP)
++    // A 478-token top-8 batch routes only ~15 rows per expert on average.
++    // Tune the tile, never the grid bound: even a hot expert may need all rows.
++    static const int routed_cols = [] {
++        const char * s = std::getenv("MCPMO_MOE_TILE");
++        if (s && !std::strcmp(s, "16")) return 16;
++        if (s && !std::strcmp(s, "32")) return 32;
++        if (s && !std::strcmp(s, "48")) return 48;
++        if (s && !std::strcmp(s, "64")) return 64;
++        return 0;
++    }();
++    if (routed_cols && cc == GGML_CUDA_CC_OFFSET_AMD + 0x1151 &&
++        args.expert_bounds && args.ids_dst && !args.use_stream_k &&
++        args.nchannels_x == 256 && args.nchannels_y == 256 &&
++        args.ncols_max >= 64 && args.ncols_max <= 512 && args.ncols_dst == 8 * args.ncols_max &&
++        ((args.nrows_x == 512 && args.ncols_x == 2048) ||
++         (args.nrows_x == 2048 && args.ncols_x == 512)) &&
++        (type == GGML_TYPE_Q4_K || type == GGML_TYPE_Q6_K || type == GGML_TYPE_Q8_0) &&
++        routed_cols <= mmq_x_max && routed_cols % mmq_get_granularity_host(routed_cols, cc) == 0 &&
++        mmq_get_nbytes_shared<type>(routed_cols, mmq_y, cc, warp_size, nwarps) <= smpbo) {
++        static std::atomic<bool> seen[2]{};
++        if (!seen[args.nrows_x == 512].exchange(true)) {
++            fprintf(stderr, "[mcpmo-mmq] type=%d rows=%d tokens=%d tile=%d->%d\n",
++                    (int) type, (int) args.nrows_x, (int) args.ncols_max, mmq_x_best, routed_cols);
++        }
++        mmq_x_best = routed_cols;
++    }
++#endif
+ 
+     switch (mmq_x_best) {
+         case   8:

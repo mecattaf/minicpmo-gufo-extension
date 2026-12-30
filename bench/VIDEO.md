@@ -200,3 +200,86 @@ server for each model, and use the same command as above with
 `--order batch --fixtures /tmp/video-scenes` to video_report.py.
 See the [Q4 traces](results/realtime/batch4.jsonl) and
 [Q8 traces](results/realtime/batch8.jsonl).
+
+## GPU tile width on Strix Halo
+
+In a separate run we kept the 512 batch cap and measured one additional
+change. The decoder sends each token to eight of its 256 experts.
+Roughly 15 rows reach an average expert in a 478-token batch. A smaller
+matrix tile can reduce work on mostly empty tiles. This follows the
+[Gufo Qwen4 approach](../packaging/README.md#kernel-selection) while
+retaining the GGML prefill kernel. It only changes a supported tile
+width on the matching gfx1151 route.
+
+Same-build runs with six slices, 1080p, 1 fps. Each row represents
+one 16-second replay. All runs used the same microphone, instructions
+and exact image bytes. Within each decoder the PCM hashes, text,
+token counts and context measurements matched across the tested
+widths. This is a regression check for this fixture only.
+
+| Decoder | Tile | Prefill tok/s | Decode tok/s | Mean step ms | Final lag ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Q4 | [Auto](results/realtime/tile4-0.jsonl) | 887 | 38.0 | 1102 | 3190 |
+| Q4 | [16](results/realtime/tile4-16.jsonl) | 1230 | 37.8 | 963 | 1282 |
+| Q4 | [32](results/realtime/tile4-32.jsonl) | 1179 | 39.0 | 996 | 1660 |
+| Q4 | [48](results/realtime/tile4-48.jsonl) | 1174 | 38.4 | 971 | 1473 |
+| Q8 | [Auto](results/realtime/tile8-0.jsonl) | 987 | 29.7 | 1095 | 3227 |
+| Q8 | [16](results/realtime/tile8-16.jsonl) | 1201 | 30.0 | 1007 | 2071 |
+| Q8 | [32](results/realtime/tile8-32.jsonl) | 1113 | 30.0 | 1050 | 2522 |
+
+**Try `MCPMO_MOE_TILE=16 MCPMO_VISION_UBATCH=512` for repeated
+high-detail inputs.** Prefill throughput rose 38.7% on Q4 and 21.7%
+on Q8 compared with each fresh auto control. Q4's mean fell below a
+second but speech still came in bursts. All seven runs had 13 late
+units. The earlier Q8 batch sweep included a 3.56 s step. Comparing
+against that run would overstate this improvement. Keep using crops
+or fewer detailed frames for live conversation.
+
+Start a fresh Gufo process per row. Use the same policy and server
+settings as in the sweep, the 512 cap, and leave `MCPMO_MOE_TILE`
+unset for auto. For a tuned run verify the `[mcpmo-mmq]` marker
+in the log. Replay only `--cases video-1080-1` and use
+`video_report.py` with `--order tile --fixtures /tmp/video-scenes`.
+To check matched outputs and compute differences from saved reports,
+run the following from the extension root.
+
+```bash
+cd bench/results/realtime
+python3 ../../compare_tiles.py tile4-0.jsonl tile4-16.jsonl tile4-32.jsonl tile4-48.jsonl
+python3 ../../compare_tiles.py tile8-0.jsonl tile8-16.jsonl tile8-32.jsonl
+```
+
+## Combined detailed settings
+
+With `MCPMO_VISION_UBATCH=512 MCPMO_MOE_TILE=16 MCPMO_F0_BROADCAST=1`,
+repeat the batch sweep above. These are new paced runs, with one trial
+per point. All six PCM digests matched their earlier 512 batch runs at
+the same quant and cadence. Several settings changed, so the table
+measures the combination. See [the audio trials](BACKEND.md) for a
+separate test of the speech renderer.
+
+| Model | 1080p fps | Mixed prefill tok/s | Decode tok/s | Mean step ms | Final lag ms | Late units / 16 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Q4](results/realtime/combine4.jsonl) | 1 | 1240 | 38.0 | 945 | 1117 | 13 |
+| Q4 | 0.5 | 1164 | 44.2 | 630 | 138 | 6 |
+| Q4 | 0.25 | 1006 | 46.0 | 464 | 84 | 3 |
+| [Q8](results/realtime/combine8.jsonl) | 1 | 1166 | 30.1 | 1020 | 2221 | 13 |
+| Q8 | 0.5 | 1074 | 35.7 | 669 | 193 | 6 |
+| Q8 | 0.25 | 878 | 37.0 | 523 | 103 | 3 |
+
+At 1 fps, late replies accumulated while the model spoke. At 0.5 fps
+both caught up, but a player with no reserve still had within-turn
+gaps of up to 549 ms on Q4 and 572 ms on Q8. Even a quarter of a
+frame per second can stall an individual word. Send a crop or use
+occasional detail when the user can tolerate a pause.
+
+### Reading the logs
+
+Use the synchronized `[mcpmo-unit]` evaluation counters. The native
+`[prof] llm prefill` call can return while the GPU is still busy. On
+the first detailed Q4 unit above, the call took 13.3 ms and the
+synchronized evaluation took 348.5 ms. The model evaluated 475 inputs
+(444 visual, 10 audio and 21 other tokens) while positions advanced
+by 44. A forced listen decision can precede GPU completion. For client
+latency use the completion time, including the final response for
+speaking units.

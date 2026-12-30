@@ -68,6 +68,11 @@ you need a predictable stop.
   the next available unit with `interrupt: true`, which implies quiet
   observation. The client suppresses stale audio through the matching
   receipt. Sound already sent to a device may still play.
+- **Cut on microphone activity.** Try `--interrupt-dbfs -35` on the
+  headset client. One synthetic correction triggered a local cut in
+  138 ms on both decoders. This can mistake noise for a speaker.
+  [Check how it arms](CONTROLS.md#automatic-interruption-with-a-headset)
+  before using it. It cannot guarantee that the next answer waits.
 - **Let the model observe.** `l` then Enter keeps sending input with
   `listen_only`. Buffered speech can resume later. `m` sends
   silence and permits replies. `d` lowers playback by 12 dB while both
@@ -196,3 +201,23 @@ Some individual steps were still late. The default 128 cap remains
 appropriate for short audio and overview units. A larger batch can
 use more memory and has no effect on tool sessions. Measure again
 on your own scene before making it permanent.
+
+For a detailed desktop try the following as a second step.
+
+```bash
+OMNI_SLICE_CAP=6 MCPMO_MOE_TILE=16 MCPMO_VISION_UBATCH=512 \
+  gufo serve asr --model "$model" --minicpmo-voice "$voice" \
+    --context 16384 --minicpmo-vision --host 127.0.0.1 --port 19067
+```
+
+This allows a detailed request and keeps the default at one. Then send
+`image_max_slices: 6` only when needed. To benchmark every frame at
+six add `--minicpmo-max-slices 6`. The environment bounds accepted
+requests. The flag sets the default and narrows that bound.
+
+`MCPMO_MOE_TILE=16` reduces wasted work when an expert has few rows
+to process. It helped [large prefills](bench/VIDEO.md#gpu-tile-width-on-strix-halo).
+It does not raise the one-picture-per-second limit. To experiment with
+native speech generation, try `MCPMO_F0_BROADCAST=1` separately. It
+saved around 6 ms per second of Q4 speech in one [renderer test](bench/BACKEND.md).
+Leave these optional switches unset to use the original settings.

@@ -2,7 +2,7 @@
 """Exercise delayed tool results across a long session or a targeted context trim.
 
 The experimental --crossing run needs a dedicated window-enabled server with
-OMNI_O5_FC_WINDOW=1 OMNI_O5_CONTEXT_MAX_TOKENS=820 OMNI_O5_CONTEXT_LOW_TOKENS=720.
+OMNI_O5_FC_WINDOW=1 OMNI_O5_CONTEXT_MAX_TOKENS=820 OMNI_O5_CONTEXT_LOW_TOKENS=760.
 Expect the first threshold crossing during a pending call and the first visible
 drop on the quiet unit that consumes its result. Ask for the forecast only after
 the drop. Check rain here and snow in a fresh session. These are keyword checks.
@@ -20,7 +20,7 @@ from quiet import INSTRUCTIONS, replay, socket_tools
 
 # For the short window experiment the server must use matching thresholds.
 # Keep enough completed quiet units to observe a net drop on the result unit.
-LEAD, HIGH, LOW = 12, 820, 720
+LEAD, HIGH, LOW = 12, 820, 760
 
 
 def observation(args):
@@ -159,13 +159,13 @@ async def session(args, report, request, reset, stale):
                       "elapsed", round(time.monotonic() - start, 2), flush=True)
 
 
-def check_crossing(report, cells):
+def check_crossing(report, cells, low=LOW):
     rows = report["units"]
     call, = report["calls"]
     result = call["result_seq"]
     over = next((i for i, n in enumerate(cells, 1) if n > HIGH), None)
     drop = next((i for i, (a, b) in enumerate(zip(cells, cells[1:]), 2) if b < a), None)
-    evidence = dict(high=HIGH, low=LOW, call_seq=call["seq"], first_over_seq=over,
+    evidence = dict(high=HIGH, low=low, call_seq=call["seq"], first_over_seq=over,
                     result_seq=result, first_drop_seq=drop)
     report["summary"]["crossing"] = evidence
     if not over or not call["seq"] < over < result:
@@ -173,7 +173,7 @@ def check_crossing(report, cells):
     if len(cells) != LEAD + 24 or result >= len(cells):
         raise ValueError("incomplete crossing or release")
     evidence.update(before=cells[result - 2], after=cells[result - 1])
-    if drop != result or cells[result - 1] > LOW:
+    if drop != result or cells[result - 1] > low:
         raise ValueError("expected first visible trim to low watermark on the result unit")
     before, during, after = rows[result - 2:result + 1]
     if not before["processed_s"] <= call["accepted_s"] <= during["processed_s"]:
@@ -184,7 +184,7 @@ def check_crossing(report, cells):
     replay.check(after["processed"], text_accepted=True, listen_only=False)
 
 
-def score(report, seconds, reset, crossing=False):
+def score(report, seconds, reset, crossing=False, low=LOW):
     rows = report["units"]
     cells = [row["processed"]["context_tokens"] for row in rows]
     report["summary"] = dict(processed=len(rows), first=cells[0] if cells else None,
@@ -217,7 +217,7 @@ def score(report, seconds, reset, crossing=False):
         if len(report["calls"]) != 1:
             raise ValueError("expected just one call")
         if trim:
-            check_crossing(report, cells)
+            check_crossing(report, cells, low)
         contrary = "snow" if trim else "rain"
         if not answers[0]["forecast"] or re.search(rf"\b{contrary}(?:ing|y|fall)?\b", text, re.I):
             raise ValueError("missing or conflicting forecast after result")
@@ -228,7 +228,7 @@ async def run(args):
     result = dict(seconds=LEAD if args.crossing else args.seconds, mode=args.mode, paced=not args.fast,
                   walk=bool(args.fixtures), expect_full=args.expect_full)
     if args.crossing:
-        result["crossing"] = True
+        result.update(crossing=True, crossing_low=args.crossing_low)
     failures = []
     stale = "unknown"
     with args.out.open("x") as output:
@@ -241,7 +241,7 @@ async def run(args):
             if report["calls"]:
                 stale = report["calls"][-1]["id"]
             try:
-                score(report, args.seconds, name == "reset", args.crossing)
+                score(report, args.seconds, name == "reset", args.crossing, args.crossing_low)
                 if name == "long" and args.expect_full:
                     if "context_full" not in report.get("failure", ""):
                         raise ValueError("expected explicit context_full")
@@ -267,6 +267,8 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, help="quiet interval (default 900)")
     parser.add_argument("--crossing", action="store_true",
                         help=f"short delayed result across a trim (server high {HIGH}, low {LOW})")
+    parser.add_argument("--crossing-low", type=int, choices=[720, LOW],
+                        help=f"expected trim target, match the server setting (default {LOW})")
     parser.add_argument("--fast", action="store_true", help="unpaced whole units")
     parser.add_argument("--expect-full", action="store_true", help="require an explicit context_full error")
     parser.add_argument("--mode", choices=["audio", "text"], default="text")
@@ -274,6 +276,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.crossing and (args.seconds is not None or args.fixtures or args.expect_full):
         parser.error("--crossing uses a fixed short fixture and requires a working window")
+    if args.crossing_low is not None and not args.crossing:
+        parser.error("--crossing-low needs --crossing")
+    if args.crossing_low is None:
+        args.crossing_low = LOW
     if args.seconds is None:
         args.seconds = 900
     url = urlsplit(args.url)

@@ -54,6 +54,24 @@ them. The transcript shows generated text, which can run ahead of
 playback. A network failure ends the session. A hold does not persist
 across a disconnect.
 
+### Automatic interruption with a headset
+
+Try `python3 examples/talk.py --interrupt-dbfs -35` on a quiet microphone.
+This optional client feature triggers the same cut as `x` during queued
+playback. It requires timed interruption and native speech. It leaves
+the microphone samples intact. Leave it off for model-driven turns.
+
+The gate arms after six quiet 40 ms windows. It triggers on four active
+windows in the last five, including the latest. An active window has an
+RMS level at or above the configured threshold. More negative values
+make it more sensitive. An onset during idle playback consumes the
+trigger. Mute, hold, quiet observation and a pending cut disable it.
+
+A cough, keyboard noise or echo can discard an answer. Speech without
+a quiet lead-in can be missed. The model may start a new reply while you
+are still talking. See [the measured overlap](bench/DUPLEX.md#what-a-stop-sounded-like).
+Use `d` for reversible attenuation or Enter for an exact local hold.
+
 ### Playback timing
 
 The default plays on the next 20 ms tick. For a fixed reserve,

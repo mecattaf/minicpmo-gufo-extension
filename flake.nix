@@ -26,7 +26,7 @@
           rev = "de250a94fbeb31711891e702b12963002bf676a7";
           hash = "sha256-bnF9VKCJBkq5+IT5OaTftezr6TTBnwDFrpzOX6QPE/Q=";
         };
-        patches = [ ./packaging/igpu.patch ./packaging/gufo-qwen4.patch ./packaging/diagnostics.patch ./packaging/tts-head.patch ./packaging/fc-listen.patch ./packaging/frame-reuse.patch ./packaging/reply-snapshot.patch ./packaging/fc-window-option.patch ./packaging/t2w-finalized.patch ./packaging/vision-ubatch.patch ];
+        patches = [ ./packaging/igpu.patch ./packaging/gufo-qwen4.patch ./packaging/diagnostics.patch ./packaging/tts-head.patch ./packaging/fc-listen.patch ./packaging/frame-reuse.patch ./packaging/reply-snapshot.patch ./packaging/fc-window-option.patch ./packaging/t2w-finalized.patch ./packaging/vision-ubatch.patch ./packaging/routed-tiles.patch ./packaging/f0-broadcast.patch ];
         inherit (packages.llama-cpp-reference) nativeBuildInputs buildInputs;
         GUFO_SOURCE_DIR = gufo;
         # Avoid recording the build machine's CPU features in a shared binary.

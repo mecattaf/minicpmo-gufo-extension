@@ -6,6 +6,7 @@ import base64
 import json
 import struct
 import sys
+from collections import deque
 from contextlib import AsyncExitStack
 
 RATE = 24000
@@ -84,14 +85,46 @@ class AdaptiveReserve:
         return 2 * reserve
 
 
+class InterruptGate:
+    """Arm after 240 ms of quiet. Check 40 ms RMS windows on the mic clock."""
+    def __init__(self, dbfs):
+        # Two PCM16 frames contain FRAME samples in total.
+        self.threshold = FRAME * (32768 * 10 ** (dbfs / 20)) ** 2
+        self.reset()
+
+    def reset(self):
+        self.first = None
+        self.quiet = 0
+        self.recent = deque(maxlen=5)
+
+    def trigger(self, mic):
+        energy = sum(x * x for x in SAMPLES.unpack(mic))
+        if self.first is None:
+            self.first = energy
+            return False
+        active = self.first + energy >= self.threshold
+        self.first = None
+        if self.quiet < 6:
+            self.quiet = 0 if active else self.quiet + 1
+            return False
+        self.recent.append(active)
+        if active and sum(self.recent) >= 4:
+            self.reset()
+            return True
+        return False
+
+
 class Conversation(Audio):
     """Reserve at most one annotation per input second on the same socket as the PCM."""
     def __init__(self, buffer_ms=0, duck_db=12, text_output=False, annotations=True,
-                 adaptive_buffer=False):
+                 adaptive_buffer=False, interrupt_dbfs=None):
         super().__init__(buffer_ms, duck_db)
         if adaptive_buffer and (not annotations or text_output or buffer_ms):
             raise RuntimeError("Adaptive buffering requires timed voice output without a fixed reserve.")
         self.reserve = AdaptiveReserve() if adaptive_buffer else None
+        if interrupt_dbfs is not None and (not annotations or text_output):
+            raise RuntimeError("Automatic interruption requires timed voice output.")
+        self.gate = InterruptGate(interrupt_dbfs) if interrupt_dbfs is not None else None
         self.text_output = text_output
         self.annotations = annotations
         self.position = 0
@@ -99,6 +132,13 @@ class Conversation(Audio):
         self.annotated = self.interrupt_at = None
         self.observe = False
         self.words = ""
+
+    def tick(self, mic):
+        if self.gate and not (self.paused or self.muted or self.observe or self.interrupt_at is not None):
+            # Consume a speech onset even when idle. Only cut queued playout.
+            if self.gate.trigger(mic) and self.pending:
+                self.command("x")
+        return super().tick(mic)
 
     def append(self, pcm):
         if self.reserve:
@@ -134,6 +174,8 @@ class Conversation(Audio):
             self.words = text
         else:
             raise ValueError("Unknown command.")
+        if self.gate and key in ("", "m", "l", "x"):
+            self.gate.reset()
 
     def before_packet(self):
         # Called only for a packet that will actually be sent. A hold freezes
@@ -256,13 +298,15 @@ async def run(args):
             raise RuntimeError(event)
         duplex = event["session"].get("duplex", {})
         annotations = duplex.get("unit_samples") == RATE and duplex.get("annotations", False)
+        if args.interrupt_dbfs is not None and (annotations is not True or duplex.get("interrupt") is not True):
+            raise RuntimeError("--interrupt-dbfs requires timed annotations and interrupt support.")
         if args.text_output:
             await ws.send(json.dumps(dict(type="session.update", session={"output_modalities": ["text"]})))
             update = json.loads(await asyncio.wait_for(ws.recv(), 120))
             if update["type"] != "session.updated" or update["session"]["output_modalities"] != ["text"]:
                 raise RuntimeError(update.get("error", "Text output unavailable"))
         audio = Conversation(args.buffer_ms, args.duck_db, args.text_output, annotations,
-                             args.adaptive_buffer)
+                             args.adaptive_buffer, args.interrupt_dbfs)
         fmt = ["--raw", "--format", "s16", "--rate", str(RATE), "--channels", "1",
                "--latency", "20ms", "-"]
         playback = None
@@ -294,7 +338,14 @@ def options(argv=None):
                          help="reserve up to 150 ms once at speech onset using timed unit receipts")
     p.add_argument("--duck-db", type=int, default=12,
                    help="playback reduction toggled by d + Enter (1 to 60 dB, default 12, starts off)")
+    p.add_argument("--interrupt-dbfs", type=float, metavar="DBFS",
+                   help="interrupt queued playback on sustained mic activity after quiet (-96 to 0 dBFS, off by default)")
     args = p.parse_args(argv)
+    if args.interrupt_dbfs is not None:
+        if args.text_output:
+            p.error("--interrupt-dbfs requires audio output")
+        if not -96 <= args.interrupt_dbfs <= 0:
+            p.error("--interrupt-dbfs must be -96 to 0")
     if args.adaptive_buffer and args.text_output:
         p.error("--adaptive-buffer requires audio output")
     if not 0 <= args.buffer_ms <= 500:
