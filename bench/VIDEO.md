@@ -283,3 +283,102 @@ synchronized evaluation took 348.5 ms. The model evaluated 475 inputs
 by 44. A forced listen decision can precede GPU completion. For client
 latency use the completion time, including the final response for
 speaking units.
+
+## Choosing a detail level for 1080p
+
+Here we paired each moving-desktop run with a separate still-image
+reading test. Every first pass used a fresh server, the same
+[combined settings](#combined-detailed-settings) and 1 fps. The only
+setting varied within a decoder was the slice cap. Each cell shows
+Q4_K_M / Q8_0. The throughput and deadlines are from the moving
+16-second workload. The last column scores the separate caption for a
+single picture of build ID 7284. Digits written out as words count.
+
+| Cap | Visual tokens per frame | Mixed prefill tok/s | Decode tok/s | Mean step ms | Late units out of 16 | Read 7284 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 66 | 777 / 638 | 49.95 / 39.45 | 415 / 471 | 0 / 0 | No / No |
+| 2 | 194 | 1131 / 1000 | 41.51 / 32.96 | 583 / 654 | 0 / 0 | Yes / No |
+| 4 | 246 | 1136 / 1054 | 38.53 / 31.85 | 666 / 742 | 0 / 2 | No / No |
+| 5 | 330 | 1175 / 1122 | 38.75 / 30.53 | 795 / 857 | 0 / 8 | Yes / Yes |
+| 6 | 444 | 1235 / 1199 | 38.13 / 30.14 | 945 / 1002 | 13 / 13 | Yes / Yes |
+
+With a 16:9 screen the [native grid selector](https://github.com/OpenBMB/llama.cpp-omni/blob/de250a94fbeb31711891e702b12963002bf676a7/tools/omni/vision.cpp#L3373-L3408)
+picks a 2×1 grid at cap 2, 3×1 at 4, 2×2 at 5 and 3×2 at 6.
+Each tiled input also includes the overview. At cap 2 the Q8 caption
+contained “seven two” followed by “two eight four.” We counted the
+extra digit as an error. At 4 the models returned 3610 and 5288. A
+higher pixel budget alone cannot guarantee a better reading.
+
+See [Q4](results/realtime/pairs4.jsonl) and
+[Q8](results/realtime/pairs8.jsonl) for the actual deltas, per-second
+lag, input and output hashes and speech timings. The first-pass order
+was Q4 then Q8 at 5, Q8 then Q4 at 4, Q4 then Q8 at 2, Q8 then Q4 at
+6 and Q4 then Q8 at 1. The earlier overview sweep used other settings.
+Its PCM differed, so comparing 459 with 777 tok/s does not isolate a
+single optimization. Use the [same-build A/B](#gpu-tile-width-on-strix-halo)
+to measure the effect of tile width alone.
+
+### How stable was 1 fps?
+
+At cap 5 we repeated the pair twice per decoder on the packaged release
+candidate. Each repeat started a fresh server. The first-pass data
+above used the same GPU settings before a guard restricted pitch
+broadcast to ROCm. The additional order was Q8, Q4, Q4, Q8.
+Per decoder, all three trials produced byte-identical PCM in each task.
+The reading test gave 7284 in all six runs.
+
+| Cap 5 | Late units per run | Total late | Peak lag per run, ms | Median prefill / decode tok/s |
+| --- | --- | ---: | --- | --- |
+| Q4 | 0, 0, 0 | 0 / 48 | 986, 978, 987 | 1178 / 38.4 |
+| Q8 | 8, 1, 5 | 14 / 48 | 1388, 1026, 1221 | 1122 / 30.8 |
+
+A deadline here means completion within one second of each input
+boundary. Q4 had as little as 13 ms to spare. A player with no reserve
+still saw 10–20 ms gaps in Q4 speech and up to 228 ms in Q8 speech.
+Choose a lower cap for more headroom on a busy desktop.
+
+At cap 2 we repeated the same order. Across 48 units per decoder
+neither missed the deadline. The worst completion lag was 789 ms
+on Q4 and 848 ms on Q8. Median prefill / decode reached 1131 / 41.4
+tok/s on Q4 and 1000 / 32.9 on Q8. Both reproduced their first-pass
+caption and PCM in each task, including Q8's extra digit. Each repeat used
+the same inputs, so reading accuracy remains a single example.
+
+### Repeating the paired test
+
+Use the [same two fixture directories](#reproduce-the-moving-desktop-comparison)
+and the stock English prompt. Start a fresh packaged server per cap and
+decoder. Keep the same server for both connections in the order shown.
+Choose a new prefix for every pair. Use 1, 2, 4, 5 or 6 for the cap.
+
+```bash
+prefix=pair45
+cap=5
+OMNI_SLICE_CAP=9 MCPMO_PROFILE_UNITS=1 MCPMO_VISION_UBATCH=512 \
+MCPMO_MOE_TILE=16 MCPMO_F0_BROADCAST=1 \
+  gufo serve asr --model "$model" --minicpmo-voice "$voice" \
+    --context 16384 --minicpmo-vision --minicpmo-max-slices "$cap" \
+    --minicpmo-tts-temperature 0.8 --host 127.0.0.1 --port 19067 >"$prefix.log" 2>&1
+```
+
+In a second terminal at the same path, change the label for Q8.
+
+```bash
+prefix=pair45
+cap=5
+label="$prefix Q4_K_M"
+policy=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["system"])' </tmp/video-scenes/speech.json)
+python3 bench/socket_replay.py --label "$label" --fixtures /tmp/video-scenes \
+  --out "$prefix-moving" --wav --instructions "$policy" --cases video-1080-1
+python3 bench/socket_replay.py --label "$label" --fixtures /tmp/mixed-input \
+  --out "$prefix-still" --wav --instructions "$policy" --fast --cases screen
+python3 bench/slice_report.py "$prefix" --cap "$cap" --scenes /tmp/video-scenes \
+  --mixed /tmp/mixed-input > "$prefix.jsonl"
+```
+
+The [verifier](slice_report.py) matches the voice samples, session policy,
+image bytes, detail receipts, chunk counts, evaluation counters and WAVs.
+Read the answer in `screen.text`. The two tasks change the microphone
+input, so latency is measured on the moving scene only. Each screen trial
+uses one synthetic editor, one font and the same number. Replays can
+help test timing stability. They cannot establish accuracy on new text.

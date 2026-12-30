@@ -316,6 +316,18 @@ the turn. Do not speak input annotations or tool arguments. In text
 mode, forward only the assistant text deltas to an external renderer.
 Keep its playback queue separate so an interruption can clear it.
 
+For an external renderer such as Qwen TTS, select `["text"]` before
+sending input. Append only `response.output_text.delta` to the current
+turn's text. Retain the original deltas and their timestamps. A delta
+can stop inside a word or number. If the renderer expects sentences,
+buffer until a punctuation boundary or the end of the turn, and handle
+cancelled responses before committing their text. Do not invent a
+space at each unit or silently delete apparently repeated words.
+One [desktop replay](bench/VIDEO.md) actually produced “seven two”
+and “two eight four.” in successive units. The captions alone cannot
+verify the pronunciation. Any timing from an external renderer belongs
+to its own generated audio.
+
 An optional `response.done.response.timings` object records native work
 on this unit. `total_ms` includes the final synthesis step. When available,
 `first_text_ms` and `first_audio_ms` mark the first provider output of

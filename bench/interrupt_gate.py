@@ -93,6 +93,12 @@ async def run(args):
 
     if report["processed"] != 22 or "confirmed_s" not in report or audio.interrupt_at is not None:
         raise ValueError("incomplete exchange or no confirmed cut")
+    # End the fixture after the last receipt, preserving queued playback
+    # without supplying any further microphone input to the model.
+    report["drained_samples"] = len(audio.pending) // 2
+    while audio.pending:
+        _, play = audio.tick(talk.SILENCE)
+        played.extend(play)
     cut = report["cut_frame"] * talk.FRAME
     old = bounds(played[:cut])
     new = bounds(played[cut:])

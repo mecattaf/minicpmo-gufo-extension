@@ -1,4 +1,4 @@
-# MiniCPM-o 5.5 for Gufo 0.2.0
+# MiniCPM-o 5.5 for Gufo · extension v0.2.0
 
 Talk, type and send camera or screen images on one continuous microphone
 stream. The model can observe silently, speak with its native voice, or
@@ -49,6 +49,15 @@ from 887 to 1230 tok/s on Q4 and 987 to 1201 on Q8. Each still had
 13 late units out of 16 at six slices and 1 fps. Use crops or lower
 the picture rate when speaking.
 
+In the first [paired desktop sweep](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/VIDEO.md#choosing-a-detail-level-for-1080p)
+we also enabled `MCPMO_F0_BROADCAST=1`. With a two-slice cap at 1 fps,
+Q4 and Q8 reached 1131 / 1000 prefill and 41.5 / 33.0 decode tok/s.
+Across three trials neither missed a one-second deadline at cap 2.
+On the separate reading test Q8 repeated a digit. At cap 5 both read the number correctly.
+Across three 16-second trials at cap 5, Q4 missed 0 of 48 deadlines
+and Q8 missed 14. Q4's slowest unit finished with just 13 ms to spare.
+One screenshot cannot establish general reading accuracy.
+
 In 72 accelerated speech replays, earlier GPU graph capture increased
 median wall time by about 4% for each quant. Forcing blocking GPU
 launches was slower. All configurations matched the reference PCM
@@ -58,6 +67,16 @@ includes controls, first PCM, timing definitions and the experimental patch.
 [Video sweep and raw results](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/VIDEO.md) ·
 [Mixed input, interruptions and tools](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/DUPLEX.md) ·
 [Transport measurements](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/TRANSPORT.md)
+
+## Audio examples
+
+Listen to [Q4](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/v0.2.0/bench/samples/gate-q4.wav)
+or [Q8](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/v0.2.0/bench/samples/gate-q8.wav)
+with headphones. A synthetic caller interrupts the count at 8.26 s.
+These recordings use the example client's optional microphone trigger
+and adaptive playback reserve. The caller is louder on the left and
+the model on the right. Listen for both the cut and the overlap as the
+new reply starts. The clips contain the public example speaker.
 
 ## What applications can use
 

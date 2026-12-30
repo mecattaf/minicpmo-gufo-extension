@@ -72,3 +72,11 @@ provider's internal metadata accessor between appends. The image test
 covers the compressed envelope limit and normal decoding. It does not
 stress large pixel allocations. No check establishes model accuracy,
 real-time pacing, or safety of an external action.
+
+## Release check
+
+The Linux gfx1151 release candidate ran the full command with
+`--bounded-errors --fc-window` on Q4. Six launches were rejected.
+Tool setup with tracing enabled was refused. The error omitted the
+oversized ID. Ten history checks included a generated span, and the
+experimental function-calling run showed five drops in occupancy.

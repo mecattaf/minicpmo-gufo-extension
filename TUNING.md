@@ -217,7 +217,18 @@ requests. The flag sets the default and narrows that bound.
 
 `MCPMO_MOE_TILE=16` reduces wasted work when an expert has few rows
 to process. It helped [large prefills](bench/VIDEO.md#gpu-tile-width-on-strix-halo).
-It does not raise the one-picture-per-second limit. To experiment with
+It does not raise the one-picture-per-second limit.
+
+For 1080p at 1 fps, try a cap of two before increasing to five or
+six. On the [same synthetic editor](bench/VIDEO.md#choosing-a-detail-level-for-1080p)
+both models read the number at five and both missed it at four.
+Different limits choose different tile layouts. In three short
+[cap 5 runs](bench/VIDEO.md#how-stable-was-1-fps), Q4 had 0 late units out
+of 48, Q8 had 14. The slowest Q4 unit finished just 13 ms before the
+deadline. Allow room for other GPU work. Verify any important
+digits independently, even if a detailed image was accepted.
+
+To experiment with
 native speech generation, try `MCPMO_F0_BROADCAST=1` separately. It
 saved around 6 ms per second of Q4 speech in one [renderer test](bench/BACKEND.md).
 Leave these optional switches unset to use the original settings.

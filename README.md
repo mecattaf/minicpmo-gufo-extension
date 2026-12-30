@@ -18,7 +18,15 @@ context can each change how a conversation feels. See the [release
 notes and measurements](RELEASES.md), [live API](REALTIME.md) and
 [voice setup](VOICE.md).
 
-**Hear the interruption** — [Q4_K_M](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/duplex-q4.wav)
+**Hear the example client cut playback** on
+[Q4](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/gate-q4.wav)
+or [Q8](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/gate-q8.wav).
+These replays use `--adaptive-buffer --interrupt-dbfs -35`.
+Listen at eight seconds for the caller's correction. The mic trigger
+can stop playback quickly while the model still answers early.
+[How we timed it](bench/DUPLEX.md#what-a-stop-sounded-like).
+
+**Earlier model-driven interruption** — [Q4_K_M](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/duplex-q4.wav)
 and [Q8_0](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/duplex-q8.wav).
 At eight seconds the synthetic caller cuts in to ask about France.
 The stereo renders preserve the measured WebSocket output timing and
@@ -149,7 +157,8 @@ For pictures, install the matching [vision file](models/README.md).
 Start the same server with `--minicpmo-vision`. For occasional fine
 desktop detail, set `image_max_slices` to 6 on just that picture.
 More tiles cost time and context. A tight crop can be faster.
-[See how resolution and update rate interact](bench/VIDEO.md).
+[Compare picture detail, reading accuracy and speed](bench/VIDEO.md#choosing-a-detail-level-for-1080p).
+The [full sweep](bench/VIDEO.md) also covers 360p, 540p and 720p.
 
 Connect to `ws://127.0.0.1:19067/v1/realtime` without an intent.
 After `session.created`, configure output, instructions and tools before the

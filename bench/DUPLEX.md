@@ -75,6 +75,18 @@ A fast local cut gives no guarantee of better turn-taking. To reproduce,
 run `python3 bench/interrupt_gate.py --fixtures /tmp/mixed-input` with
 the [socket fixtures](socket_README.md) and an 8192-token server.
 
+For a separate playback example, repeat the command above with
+`--adaptive-buffer --stereo example.wav`. These captures account for
+the first microphone read and play out queued samples at the end.
+The server used the stock 16 kHz English reference and the packaged
+0.45 host. The caller is synthetic. The new response can overlap the
+correction even when the previous speech is cut promptly.
+
+[Q4 stereo](samples/gate-q4.wav) ·
+[Q4 receipt](results/realtime/fullgate4-gate.json) ·
+[Q8 stereo](samples/gate-q8.wav) ·
+[Q8 receipt](results/realtime/fullgate8-gate.json)
+
 We also tried allowing a sampled listen decision during ongoing speech,
 inspired by [this native change](https://github.com/tc-mb/llama.cpp-omni/commit/4ba988d0040b0d524f1f152bc9f11e7bc678ec59).
 On both decoders the ordinary count interruption, scripted cut and
