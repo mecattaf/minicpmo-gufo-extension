@@ -74,34 +74,11 @@ public:
     busy_->store(false);
   }
 
-  DuplexCapabilities duplex_capabilities() const noexcept override {
-    DuplexCapabilities caps{};
-    caps.vision = slice_limit_ > 0;
-    caps.image_default_slices = caps.vision ? slices_ : 0;
-    caps.image_max_slices = slice_limit_;
-    caps.application_events = caps.tool_receipts = !session_.tools.empty();
-    caps.interrupt = caps.audio_output = caps.text_output = true;
-    caps.session_instructions = caps.typed_text = caps.server_voice = true;
-    return caps;
-  }
-  bool QueueEvent(const std::string& id, const std::string& text,
-                  std::string* error) override {
-    if (failed_ || !engine_ || session_.tools.empty())
-      return Fail(error, "application events require a tool session");
-    std::string problem;
-    if (!engine_->queue_event(id, text, problem))
-      return Fail(error, std::move(problem));
-    event_input_ = true;
-    return true;
-  }
-  std::optional<bool> duplex_reply_ready() const noexcept override {
-    return pending_.has_value();
+  DuplexState duplex_state() const noexcept override {
+    return pending_ ? DuplexState::kReplyReady : DuplexState::kListening;
   }
   std::size_t duplex_unit_samples() const noexcept override {
     return Microphone::kRate;
-  }
-  std::optional<Processed> processed_unit() const override {
-    return processed_;
   }
   bool Configure(const Settings& settings, std::string* error) override {
     if (settings.reasoning || !settings.voice.empty() ||
@@ -115,7 +92,7 @@ public:
         session_.tools == next.tools &&
         session_.text_output == next.text_output && engine_)
       return true;
-    if (seq_ || event_input_ || mic_.open() || annotation_)
+    if (seq_ || mic_.open() || !text_.empty())
       return Fail(error, "configure the session before sending input");
     try {
       // Only one set of workers may use these weights. The previous
@@ -128,28 +105,7 @@ public:
       return Fail(error, e.what());
     }
   }
-  bool Annotate(const Annotation& a, std::string* error) override {
-    if (failed_ || pending_ || annotation_)
-      return Fail(error, "duplex unit unavailable for annotation");
-    if (a.image_max_slices < 0 || a.image_max_slices > slice_limit_ ||
-        (a.image_max_slices && (a.image_id.empty() || a.image.empty())))
-      return Fail(error, "invalid picture detail or vision unavailable");
-    mcpmo::Input in;
-    in.seq = seq_ + 1;
-    in.stream_text = stream_text_;
-    in.listen_only = a.listen_only;
-    in.interrupt = a.interrupt;
-    in.text = a.text;
-    if (!a.image_id.empty()) {
-      in.image_seq = in.seq;
-      in.image = a.image;
-      in.max_slices = a.image_max_slices ? a.image_max_slices : slices_;
-    }
-    annotation_ = std::move(in);
-    return true;
-  }
   bool AppendAudio(std::span<const float> pcm, std::string* error) override {
-    processed_.reset();
     if (failed_)
       return Fail(error, "duplex inference failed, reopen the conversation");
     if (pcm.size() > Microphone::kRate)
@@ -159,40 +115,33 @@ public:
     try {
       if (!engine_)
         engine_ = std::make_unique<mcpmo::Duplex>(model_, session_);
-      mcpmo::Input empty;
-      empty.stream_text = stream_text_;
-      auto result =
-          mic_.append(*engine_, pcm, annotation_ ? *annotation_ : empty);
+      mcpmo::Input input;
+      input.stream_text = stream_text_;
+      input.text = text_;
+      input.interrupt = interrupt_;
+      auto result = mic_.append(*engine_, pcm, input);
       if (!result)
         return true;
-      const int applied =
-          annotation_ && result->picture == mcpmo::Picture::accepted
-              ? annotation_->max_slices
-              : 0;
-      annotation_.reset();
+      text_.clear();
+      interrupt_ = false;
       auto& unit = *result;
       seq_ = unit.seq;
-      starts_reply_ = unit.speak && !speaking_;
-      if (starts_reply_)
-        ++turn_;
-      const auto turn_id = (speaking_ || unit.speak) ? turn_ : 0;
-      speaking_ = turn_id && !unit.turn_ended;
-      processed_ = Processed{unit.seq,
-                             unit.frame_id,
-                             turn_id,
-                             unit.speak,
-                             unit.turn_ended,
-                             PictureStatus(unit.picture),
-                             unit.decision_ms,
-                             unit.total_ms,
-                             unit.context_tokens,
-                             applied,
-                             std::move(unit.consumed_events),
-                             std::move(unit.consumed_results)};
-      // Streaming speech gets its final wall time in Respond.
       if (!unit.audio_pending)
         ProfileUnit(unit);
-      if (unit.speak || !unit.text.empty() || !unit.pcm.empty() ||
+      // The model can open and close a turn without a word, often right after
+      // an interruption. The renderer still makes a short sound for it.
+      if (unit.speak && !speaking_ && unit.turn_ended && unit.text.empty() &&
+          unit.calls.empty()) {
+        if (unit.audio_pending)
+          engine_->finish_audio(unit);
+        unit.pcm.clear();
+        unit.speak = unit.turn_ended = false;
+      }
+      // The native engine closes every spoken turn with its own end token.
+      // It reports no separate yield when the caller takes the floor.
+      const bool closes = speaking_ && unit.turn_ended;
+      speaking_ = (speaking_ || unit.speak) && !unit.turn_ended;
+      if (unit.speak || closes || !unit.text.empty() || !unit.pcm.empty() ||
           !unit.calls.empty())
         pending_ = std::move(unit);
       return true;
@@ -210,25 +159,15 @@ public:
     reply->total_ms = unit.total_ms;
     reply->input_tokens = std::max(0, unit.prefill_tokens);
     reply->output_tokens = std::max(0, unit.generated_tokens);
+    reply->turn = speaking_ ? Turn::kContinues : Turn::kEnded;
     const auto cancelled = [&] {
       return callbacks.cancelled && callbacks.cancelled();
     };
     const auto cancel = [&] {
       reply->cancelled = true;
-      // The native manager already owns these IDs. No result can arrive for
-      // an unpublished call, so this conversation cannot safely continue.
-      if (!unit.calls.empty()) {
-        failed_ = true;
-        return Fail(error, "Tool delivery cancelled. Reopen the conversation.");
-      }
-      // Only the first SPEAK unit owns a fresh pre-reply snapshot.
-      // Later units can contain new input even before the first PCM.
-      if (starts_reply_ && session_.tools.empty() && !session_.text_output) {
-        if (!engine_->cut_reply())
-          failed_ = true;
-        speaking_ = false;
-      }
-      return true;
+      interrupt_ = true;
+      speaking_ = false;
+      return Withdraw(unit.calls, error);
     };
     bool stopped = cancelled();
     if (!stopped && !unit.text.empty()) {
@@ -266,20 +205,40 @@ public:
                               std::move(call.call_id)});
     return true;
   }
-  bool audio_open() const override {
-    return mic_.open() || annotation_.has_value();
-  }
+  bool audio_open() const override { return mic_.open(); }
   bool ClearAudio(std::string*) override {
     mic_.clear();
-    annotation_.reset();
-    processed_.reset();
+    text_.clear();
     return true;
   }
   bool CommitAudio(std::size_t*, std::string* error) override {
     return Fail(error, "continuous input has no turn commits");
   }
-  bool AddUserText(std::string_view, std::string* error) override {
-    return Fail(error, "use a user text item on the active duplex unit");
+  bool AddUserText(std::string_view text, std::string* error) override {
+    if (failed_ || text.empty() || text.size() > 2048 || !text_.empty())
+      return Fail(error, "one text message of up to 2048 bytes per unit");
+    text_ = text;
+    return true;
+  }
+  // Runs between AppendAudio and Respond, or while no reply is ready. The
+  // next unit drops queued speech in the engine and only listens.
+  bool Interrupt(std::string* error) override {
+    if (failed_)
+      return Fail(error, "duplex inference failed, reopen the conversation");
+    interrupt_ = true;
+    speaking_ = false;
+    if (!pending_)
+      return true;
+    auto unit = std::move(*pending_);
+    pending_.reset();
+    try {
+      if (unit.audio_pending)
+        engine_->finish_audio(unit);
+    } catch (const std::exception& e) {
+      failed_ = true;
+      return Fail(error, e.what());
+    }
+    return Withdraw(unit.calls, error);
   }
   bool AddToolOutput(std::string_view call_id, std::string_view output,
                      std::string* error) override {
@@ -300,19 +259,30 @@ public:
   }
 
 private:
+  // The engine already waits for these calls and the client never saw them.
+  bool Withdraw(const std::vector<mcpmo::ToolCall>& calls, std::string* error) {
+    for (const auto& call : calls) {
+      std::string problem;
+      if (!engine_->add_tool_output(call.call_id, R"({"error":"cancelled"})",
+                                    problem)) {
+        failed_ = true;
+        return Fail(error, std::move(problem));
+      }
+    }
+    return true;
+  }
+
   mcpmo::Model model_;
   mcpmo::SessionOptions session_;
   std::unique_ptr<mcpmo::Duplex> engine_;
   std::shared_ptr<std::atomic_bool> busy_;
   int slices_, slice_limit_;
-  bool event_input_ = false;
   Microphone mic_;
-  std::optional<mcpmo::Input> annotation_;
+  std::string text_;
   std::optional<mcpmo::Unit> pending_;
-  std::optional<Processed> processed_;
-  std::int64_t seq_ = 0, turn_ = 0;
+  std::int64_t seq_ = 0;
   const bool stream_text_ = !std::getenv("MCPMO_WAIT_FOR_PCM");
-  bool failed_ = false, speaking_ = false, starts_reply_ = false;
+  bool failed_ = false, speaking_ = false, interrupt_ = false;
 };
 
 // One native context at a time. Preload before the server reports ready.
