@@ -69,9 +69,9 @@ await ws.send(json.dumps({
 | Field | Contract |
 | --- | --- |
 | `sample_start` | Required zero-based offset of the current unfinished unit. Late, future and duplicate annotations produce errors. |
-| `event_id` | Optional client ID up to 512 UTF-8 bytes. Returned as `client_event_id`. |
+| `event_id` | Optional nonempty client ID up to 512 UTF-8 bytes without NUL. Returned as `client_event_id`. |
 | `capture_ms` | Optional nonnegative integer, at most 2⁵³ − 1. |
-| `image_id` | Up to 64 bytes. Required for image data. Send it alone to mark a missing picture. |
+| `image_id` | Nonempty, up to 64 UTF-8 bytes without NUL. Required for image data. Send it alone to mark a missing picture. |
 | `image` | Standard base64, at most 2 MiB decoded. The native decoder bounds each side at 16,384 pixels and total pixels at 64 Mi. Resize at capture time. |
 | `text` | One nonempty message up to 2,048 UTF-8 bytes. No NUL. |
 | `listen_only` | Consume this unit without speaking or publishing new tool calls. Keep sending it on every quiet unit. |
@@ -122,7 +122,10 @@ disappear when a whole screen is scaled down.
 annotation. Resume at the `sample_start` in the cleared receipt. Complete
 units remain in context. Keep the sender bounded by the difference
 between submitted samples and acknowledged `sample_end`. Reduce image
-frequency if the gap grows. A worker queue overflow ends the session
+frequency if the gap grows. Transport accepts at most 4 MiB per message
+and can queue 128 messages or 8 MiB. The worker has a separate 8 MiB
+queue. The example client limits unacknowledged microphone input to
+five seconds. Worker overflow ends the session
 with `duplex_input_overflow` and WebSocket close 1013 if the socket
 can still deliver it. The transport has separate limits and may close
 with 1009. Start a fresh session at sample zero on disconnect. Never

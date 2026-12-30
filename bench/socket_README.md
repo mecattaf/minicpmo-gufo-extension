@@ -85,6 +85,49 @@ cases below use a separate instruction.
   a concurrent reader. One final clear drains the ordered event stream
   after the last complete unit.
 
+## Review pictures and the long walk
+
+[report_walk.py](report_walk.py) reads the [saved socket receipts](results/realtime/)
+or a directory of full socket captures with their matching WAVs. The
+latter go through [receipts.py](receipts.py) first. Use `--paced` to
+exclude fast runs and `--case NAME` to require a particular fixture.
+
+```sh
+python3 bench/report_walk.py bench/results/realtime/live4.jsonl bench/results/realtime/live8.jsonl
+python3 bench/report_walk.py bench/results/realtime/detailws4.jsonl bench/results/realtime/detailws8.jsonl
+python3 bench/report_walk.py --case walk bench/results/realtime/shortroll.jsonl
+python3 bench/report_walk.py --paced speech motion
+```
+
+For a new 915-second run, generate a fresh fixture tree with `--long`.
+Use the same server and `policy` as above.
+
+```sh
+python3 bench/mixed.py --long /tmp/mixed-long
+python3 bench/socket_replay.py --fixtures /tmp/mixed-long --out sustained --wav \
+  --instructions "$policy" --cases walk
+python3 bench/report_walk.py --paced --case walk sustained
+```
+
+Each JSON line keeps the assistant's literal text for each question.
+`correct` is a narrow text check. Read `null` as unscored and inspect
+the wording. A missing or ambiguous answer, a cancelled output or a
+fixture mismatch earns no score. The two-source cases separate the build
+ID and ball color. `camera` asks for final position and `motion` asks
+for direction. Both use a ball that moves left to right.
+
+The walk checks 861 quiet units, the missing picture at unit 210 and the
+rejection of the late picture sent at 211. It separates the acknowledgment,
+the arithmetic correction and the final right-hand circle and code word.
+The final question tests recent input. Recorded context decreases show
+when occupancy shrank. They cannot establish recall of older project names.
+
+Timing appears only on paced runs. Lag triples are median, p95 and maximum
+in milliseconds. The interruption section separates text around the
+spoken cue from overlap timing on the immediate FIFO. Missing timing
+means no measurement. A number in a continuing count cannot by itself
+establish that the assistant answered the arithmetic question.
+
 ## Delayed mock result
 
 Generate [the synthetic weather request](fc/fixtures.sh) in a new
