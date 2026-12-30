@@ -1,0 +1,12 @@
+--- a/tools/omni/token2wav/token2wav-impl.h
++++ b/tools/omni/token2wav/token2wav-impl.h
+@@ -2445,7 +2445,8 @@
+     void set_reference_vocoder_noise(std::vector<float> noise);
+     const T2WConfig & config() const { return t2m_.config(); }
+     T2WVersion version() const { return config().version; }
+-    bool finalized() const { return causal_runner_ && causal_runner_->state().finalized; }
++    // state() downloads vocoder history for a snapshot. The flag already lives on the host.
++    bool finalized() const { return causal_runner_ && causal_runner_->finalized(); }
+     struct Snapshot {
+         O5FlowSnapshot flow;
+         omni::vocoder::BoundedVocoderState vocoder;

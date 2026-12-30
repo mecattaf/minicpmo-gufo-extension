@@ -277,7 +277,7 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
     s.failed = true;
     if (input.interrupt && was_speaking) s.interrupt();
     if (s.tools.enabled()) {
-        s.tools.begin(frame.user_seq, input.text);
+        s.tools.begin(frame.user_seq, input.text, input.interrupt);
     } else {
         ctx->live_user_text = input.text;
     }
@@ -292,7 +292,7 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
         throw std::runtime_error("MiniCPM-o unit " + std::to_string(id) +
                                  " failed: " + (reason ? reason : "failed or mismatched result"));
     }
-    if (s.tools.enabled()) out.calls = s.tools.finish(id);
+    if (s.tools.enabled()) s.tools.finish(id, out);
     ctx->live_listen_only = false;
     if ((input.listen_only || input.interrupt) && (result.is_speak || !out.calls.empty() || !result.text.empty()))
         throw std::runtime_error("unexpected output while observing");
@@ -320,7 +320,9 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
         out.audio_pending = true;
         s.pending_id = id;
         s.submitted = start;
-        if (!input.stream_text || !out.speak) finish_audio(out);
+        // A failed PCM completion must not leave the caller with a receipt.
+        if (!input.stream_text || !out.speak || !out.consumed_events.empty() || !out.consumed_results.empty())
+            finish_audio(out);
     }
     return out;
 }
@@ -344,6 +346,14 @@ void Duplex::finish_audio(Unit &out) {
     s.failed = false;
     out.audio_pending = false;
     out.total_ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+}
+
+bool Duplex::queue_event(const std::string &id, const std::string &text, std::string &error) {
+    if (impl_->failed || !impl_->tools.enabled()) {
+        error = "no active tool session";
+        return false;
+    }
+    return impl_->tools.queue_event(id, text, error);
 }
 
 bool Duplex::add_tool_output(const std::string &call_id, const std::string &output, std::string &error) {

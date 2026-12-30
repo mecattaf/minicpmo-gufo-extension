@@ -53,24 +53,46 @@ void ProfileUnit(const mcpmo::Unit& unit) {
                "[mcpmo-unit] seq=%lld decision=%s image_status=%s "
                "prefill_tokens=%d prefill_ms=%.3f generated_tokens=%d "
                "decode_ms=%.3f total_ms=%.3f\n",
-               static_cast<long long>(unit.seq), unit.speak ? "speak" : "listen",
-               PictureStatus(unit.picture), unit.prefill_tokens, unit.prefill_ms,
-               unit.generated_tokens, unit.decode_ms, unit.total_ms);
+               static_cast<long long>(unit.seq),
+               unit.speak ? "speak" : "listen", PictureStatus(unit.picture),
+               unit.prefill_tokens, unit.prefill_ms, unit.generated_tokens,
+               unit.decode_ms, unit.total_ms);
 }
 
 class Conversation final : public ext::VoiceConversation {
 public:
   Conversation(mcpmo::Model model, std::unique_ptr<mcpmo::Duplex> session,
-               std::shared_ptr<std::atomic_bool> busy, int slices)
+               std::shared_ptr<std::atomic_bool> busy, int slices,
+               int slice_limit = 0)
       : model_(std::move(model)),
         engine_(std::move(session)),
         busy_(std::move(busy)),
-        slices_(slices) {}
+        slices_(slices),
+        slice_limit_(slice_limit) {}
   ~Conversation() override {
     engine_.reset();
     busy_->store(false);
   }
 
+  DuplexCapabilities duplex_capabilities() const noexcept override {
+    DuplexCapabilities caps{};
+    caps.vision = slice_limit_ > 0;
+    caps.image_default_slices = caps.vision ? slices_ : 0;
+    caps.image_max_slices = slice_limit_;
+    caps.application_events = caps.tool_receipts = !session_.tools.empty();
+    caps.interrupt = caps.audio_output = caps.text_output = true;
+    return caps;
+  }
+  bool QueueEvent(const std::string& id, const std::string& text,
+                  std::string* error) override {
+    if (failed_ || !engine_ || session_.tools.empty())
+      return Fail(error, "application events require a tool session");
+    std::string problem;
+    if (!engine_->queue_event(id, text, problem))
+      return Fail(error, std::move(problem));
+    event_input_ = true;
+    return true;
+  }
   std::optional<bool> duplex_reply_ready() const noexcept override {
     return pending_.has_value();
   }
@@ -92,7 +114,7 @@ public:
         session_.tools == next.tools &&
         session_.text_output == next.text_output && engine_)
       return true;
-    if (seq_ || mic_.open() || annotation_)
+    if (seq_ || event_input_ || mic_.open() || annotation_)
       return Fail(error, "configure the session before sending input");
     try {
       // Only one set of workers may use these weights. The previous
@@ -108,6 +130,9 @@ public:
   bool Annotate(const Annotation& a, std::string* error) override {
     if (failed_ || pending_ || annotation_)
       return Fail(error, "duplex unit unavailable for annotation");
+    if (a.image_max_slices < 0 || a.image_max_slices > slice_limit_ ||
+        (a.image_max_slices && (a.image_id.empty() || a.image.empty())))
+      return Fail(error, "invalid picture detail or vision unavailable");
     mcpmo::Input in;
     in.seq = seq_ + 1;
     in.stream_text = stream_text_;
@@ -117,7 +142,7 @@ public:
     if (!a.image_id.empty()) {
       in.image_seq = in.seq;
       in.image = a.image;
-      in.max_slices = slices_;
+      in.max_slices = a.image_max_slices ? a.image_max_slices : slices_;
     }
     annotation_ = std::move(in);
     return true;
@@ -139,6 +164,10 @@ public:
           mic_.append(*engine_, pcm, annotation_ ? *annotation_ : empty);
       if (!result)
         return true;
+      const int applied =
+          annotation_ && result->picture == mcpmo::Picture::accepted
+              ? annotation_->max_slices
+              : 0;
       annotation_.reset();
       auto& unit = *result;
       seq_ = unit.seq;
@@ -147,10 +176,18 @@ public:
         ++turn_;
       const auto turn_id = (speaking_ || unit.speak) ? turn_ : 0;
       speaking_ = turn_id && !unit.turn_ended;
-      processed_ = Processed{
-          unit.seq,         unit.frame_id,   turn_id,
-          unit.speak,       unit.turn_ended, PictureStatus(unit.picture),
-          unit.decision_ms, unit.total_ms,   unit.context_tokens};
+      processed_ = Processed{unit.seq,
+                             unit.frame_id,
+                             turn_id,
+                             unit.speak,
+                             unit.turn_ended,
+                             PictureStatus(unit.picture),
+                             unit.decision_ms,
+                             unit.total_ms,
+                             unit.context_tokens,
+                             applied,
+                             std::move(unit.consumed_events),
+                             std::move(unit.consumed_results)};
       // Streaming speech gets its final wall time in Respond.
       if (!unit.audio_pending)
         ProfileUnit(unit);
@@ -266,7 +303,8 @@ private:
   mcpmo::SessionOptions session_;
   std::unique_ptr<mcpmo::Duplex> engine_;
   std::shared_ptr<std::atomic_bool> busy_;
-  int slices_;
+  int slices_, slice_limit_;
+  bool event_input_ = false;
   Microphone mic_;
   std::optional<mcpmo::Input> annotation_;
   std::optional<mcpmo::Unit> pending_;
@@ -280,10 +318,11 @@ private:
 // Only immutable model weights survive disconnect. Recreate all session state.
 class Runner final : public ext::AsrRunner {
 public:
-  Runner(mcpmo::Config config, int slices)
+  Runner(mcpmo::Config config, int slices, int slice_limit)
       : config_(std::move(config)),
         model_(config_),
         slices_(slices),
+        slice_limit_(slice_limit),
         first_(std::make_unique<mcpmo::Duplex>(model_)) {}
   std::string ModelId() const override {
     return config_.llm.ends_with("-Q8_0.gguf") ? "minicpm-o-5.5-q8-0"
@@ -309,7 +348,7 @@ public:
     }
     try {
       return std::make_unique<Conversation>(model_, std::move(first_), busy_,
-                                            slices_);
+                                            slices_, slice_limit_);
     } catch (const std::exception& e) {
       busy_->store(false);
       Fail(error, e.what());
@@ -320,7 +359,7 @@ public:
 private:
   mcpmo::Config config_;
   mcpmo::Model model_;
-  int slices_;
+  int slices_, slice_limit_;
   std::unique_ptr<mcpmo::Duplex> first_;
   std::shared_ptr<std::atomic_bool> busy_ =
       std::make_shared<std::atomic_bool>(false);
@@ -345,14 +384,29 @@ std::unique_ptr<ext::AsrRunner> Create(const ext::AsrRunnerOptions& options,
   config.voice = *voice;
   if (const auto* vision = ext::FindOption<bool>(opts, "--minicpmo-vision"))
     config.vision = *vision;
-  int slices = -1;
+  // Native libomni uses 1 when no explicit picture cap is provided.
+  // Read the same process bound once so a requested detail is never
+  // silently clamped to a value different from the receipt.
+  int slices = config.vision ? 1 : -1;
+  int slice_limit = config.vision ? 1 : 0;
+  if (config.vision) {
+    if (const char* cap = std::getenv("OMNI_SLICE_CAP")) {
+      if (*cap < '1' || *cap > '9' || cap[1] != '\0') {
+        Fail(error, "OMNI_SLICE_CAP must be a digit from 1 to 9");
+        return {};
+      }
+      slice_limit = *cap - '0';
+    }
+  }
   if (const auto* n =
           ext::FindOption<std::int64_t>(opts, "--minicpmo-max-slices")) {
-    if (!config.vision || *n < 1 || *n > 9) {
-      Fail(error, "--minicpmo-max-slices expects 1 to 9 and --minicpmo-vision");
+    if (!config.vision || *n < 1 || *n > slice_limit) {
+      Fail(error,
+           "--minicpmo-max-slices requires vision and must be within "
+           "OMNI_SLICE_CAP");
       return {};
     }
-    slices = static_cast<int>(*n);
+    slices = slice_limit = static_cast<int>(*n);
   }
   config.context = static_cast<int>(options.maximum_context_tokens);
   if (const auto* n =
@@ -379,7 +433,7 @@ std::unique_ptr<ext::AsrRunner> Create(const ext::AsrRunnerOptions& options,
   if (!Resolve(options.model_root, error))
     return {};
   config.llm = DecoderPath(options.model_root);
-  return std::make_unique<Runner>(std::move(config), slices);
+  return std::make_unique<Runner>(std::move(config), slices, slice_limit);
 }
 }  // namespace
 }  // namespace gufo::models::minicpmo

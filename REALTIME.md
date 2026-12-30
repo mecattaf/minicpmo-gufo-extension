@@ -72,6 +72,7 @@ await ws.send(json.dumps({
 | `event_id` | Optional nonempty client ID up to 512 UTF-8 bytes without NUL. Returned as `client_event_id`. |
 | `capture_ms` | Optional nonnegative integer, at most 2⁵³ − 1. |
 | `image_id` | Nonempty, up to 64 UTF-8 bytes without NUL. Required for image data. Send it alone to mark a missing picture. |
+| `image_max_slices` | Optional per-picture maximum. Requires vision and image data. See [detail selection](#ask-for-detail-once). |
 | `image` | Standard base64, at most 2 MiB decoded. The native decoder bounds each side at 16,384 pixels and total pixels at 64 Mi. Resize at capture time. |
 | `text` | One nonempty message up to 2,048 UTF-8 bytes. No NUL. |
 | `listen_only` | Consume this unit without speaking or publishing new tool calls. Keep sending it on every quiet unit. |
@@ -202,6 +203,90 @@ but cannot guarantee how the model paraphrases a result.
 
 See [the socket replays](bench/socket_README.md) and
 [the delayed tool test](bench/fc/README.md) for executable examples.
+
+## Application events and per-picture detail
+
+This section needs the additional host hooks in the packaged Gufo build.
+Check capabilities on the wire, even if a version string looks recent.
+After each successful configuration, read `session.updated.session.duplex`.
+A missing field means the client cannot rely on that feature.
+
+| Capability | Meaning in this provider |
+| --- | --- |
+| `vision` | Server loaded the vision encoder. Audio-only sessions can still delegate work. |
+| `image_default_slices`, `image_max_slices` | Default and ceiling for a single picture. Zero when vision is off. |
+| `application_events`, `tool_receipts` | Available after explicitly selecting a session with tools. Both start false. |
+| `interrupt` | An annotation can end pending speech at a unit boundary. |
+| `output_modalities` | Choices supported by the provider. The enclosing session has the selected output. |
+
+### Send an update while the user is speaking
+
+Use an independent event for information that came from another worker,
+even if it arrived before any tool was called. This example assumes a
+tool-enabled session. A read-only delegate can run entirely outside Gufo.
+
+```json
+{"type":"input_audio_buffer.event","event_id":"check-3","text":"The background check found two matches."}
+```
+
+Gufo replies with `input_audio_buffer.event_queued` and
+`client_event_id: "check-3"`. Keep sending 24 kHz samples. The event has its
+own queue. The client can still send one annotation containing a picture,
+the user's words and an interrupt in the same interval. A typed message or
+an interrupt defers the update. Each otherwise eligible unit takes at most
+one update, oldest first. Quiet units accept updates. Clearing partial
+audio does not retract a queued update or a tool result. Use a fresh
+connection to change the session settings.
+
+There are three different milestones for each ID.
+
+| Milestone | What to track |
+| --- | --- |
+| Queued | Match `input_audio_buffer.event_queued.client_event_id` for updates or `conversation.item.created.item.call_id` for results. |
+| Consumed | Look for the event ID in `input_audio_buffer.processed.consumed_events` and the public call ID in `consumed_results`. The two arrays can be empty, including when a tool just started. |
+| Outcome | Separately verify the reply, playback or external change. A receipt grants no authority and promises no recall. |
+
+The model receives a labeled application update via the native standalone
+event input. It shares a native slot with typed words. The public ID stays
+out of the payload. Keep it short and opaque. Event IDs are 1–64 UTF-8 bytes
+and bodies are 1–1,024 UTF-8 bytes, both without NUL. The provider admits
+eight pending events and 4,096 unique accepted event IDs per connection.
+Coalesce repeated status messages in the caller. A full queue rejects the
+new event. An explicitly rejected update can be corrected and resubmitted.
+Reusing an accepted event ID fails, even after consumption. Keep the
+connection identity with each callback. If disconnected before confirmation,
+mark the outcome unknown and reconcile with the source before retrying.
+
+Tools must be declared at setup. Do not invent a dummy tool to enable
+notifications. This provider exposes a final result for each call and a
+separate notification channel. It has no partial tool result protocol or
+mid-session tool catalog replacement. There is no separate audio-free
+model step. Send silence if the caller is typing or observing quietly.
+
+### Ask for detail once
+
+Start the packaged server with `OMNI_SLICE_CAP=6` and
+`--minicpmo-vision`. Omit `--minicpmo-max-slices` to keep ordinary
+pictures at one slice. Add the field to a single image annotation.
+
+```python
+await ws.send(json.dumps({
+    "type": "input_audio_buffer.annotate",
+    "event_id": "read-7", "sample_start": 144000, "capture_ms": 6120,
+    "image_id": "view-7", "image": base64.b64encode(png).decode("ascii"),
+    "image_max_slices": 6, "listen_only": True,
+}))
+```
+
+The next picture returns to the server default. The native process cap
+is 1–9, with 9 in the Nix wrapper and 1 in an unconfigured native
+process. An explicit `--minicpmo-max-slices N` sets both the default and
+the client ceiling, within that process cap. Hints must be positive
+integers within the advertised limit and accompany real image data.
+The processed receipt reports the applied maximum, or zero when no
+picture was accepted. Actual tiling depends on image geometry. A higher
+cap can cost multiple seconds. Keep sending microphone packets during
+the operation and watch the acknowledged sample position.
 
 ## Transcript lifecycle
 

@@ -173,3 +173,50 @@ device runs. These must be the first six speaking sessions in each log.
 python3 bench/compare_delivery.py wait early --device device \
   --host-log early.log --device-log device.log
 ```
+
+## Fifteen-minute walkthrough
+
+We sent the synthetic tour in real time through Gufo with a 32,768-token
+context, default image detail, a new socket per quant and no tools.
+The first 900 seconds included a repeated narration, quiet observation,
+typed notes, camera views or desktop crops, a deliberately missing frame,
+a late retry and two speaking intervals. The last 15 seconds included
+a spoken question and time to reply. Both received identical PCM and
+59 pictures. The client verified every processed sample interval and
+all 861 requested quiet units.
+
+| Measure | Q4_K_M | Q8_0 |
+| --- | ---: | ---: |
+| Completed units | 915 | 915 |
+| Completed more than a second late | 0 | 0 |
+| Median / p95 / max completion lag | 88 / 275 / 543 ms | 106 / 275 / 657 ms |
+| Final unit lag | 91 ms | 108 ms |
+| Final occupied cells | 19,967 | 19,959 |
+| Peak Gufo process RSS | 19.98 GiB | 34.63 GiB |
+| Final answer | right, lobster | right, lobster |
+
+Completion lag starts at the end of each second of input and ends when
+the client gets the processed receipt or, for output, the response end.
+It excludes audio already queued in the player. RSS is a Linux process
+high-water mark. Total shared GPU memory was not measured. Neither
+conversation exhausted the context. Reconnecting started at 193 cells
+and both answered a new arithmetic question correctly.
+
+At 436 seconds the caller interrupted a count with “Stop. What is two
+plus two?” Q4 continued to eight and never answered. Q8 continued to
+seven, ended that turn, then answered “Four” in a new turn. In the FIFO
+simulation old speech continued for 4.75 s on Q4 and 3.23 s on Q8.
+Q8's new answer began 1.65 s after the caller finished. Inspect the
+per-unit words and turn boundaries. A number in a count is a poor
+proxy for understanding a correction. The single replay per quant
+does not establish an accuracy ranking.
+
+[Q4 receipts](results/realtime/walk4.jsonl) ·
+[Q8 receipts](results/realtime/walk8.jsonl) ·
+[Unpaced short-context control](results/realtime/shortroll.jsonl)
+
+The separate Q4 control passed the same input through an 8,192-token
+window as fast as possible. Occupancy fell at units 281, 464, 645 and
+825. The final answers survived, but Q4 missed the spoken correction
+there as well. A sliding context can forget old facts. Keep task state
+outside the session. Tool-enabled runs require a separate check.

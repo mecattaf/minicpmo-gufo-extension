@@ -1,0 +1,162 @@
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -1247,7 +1247,19 @@
+ int omni_live_kv_cells(const struct omni_context * ctx_omni) {
+     return ctx_omni ? o5_window_live_cells(ctx_omni) : 0;
+ }
++// Process opt-in. Keep the existing FC and non-FC paths untouched by default.
++static bool o5_fc_window(const omni_context * c) {
++    if (!c->fc_mode) return false;
++    static const bool enabled = [] {
++        const char * flag = std::getenv("OMNI_O5_FC_WINDOW");
++        return flag && std::strcmp(flag, "1") == 0;
++    }();
++    return enabled;
++}
+ static void o5_window_note_gen(omni_context * c, llama_token id) {
++    // Drop whole FC exchanges only. Never copy a partial tool call or private
++    // stream into the generated-text prefix of a later unit.
++    if (o5_fc_window(c)) return;
+     if (!o5_window_unit_mode(c)) return;
+     auto & w = c->o5_window;
+     if (w.gen_p0 < 0) w.gen_p0 = c->n_past - 1;
+@@ -1325,10 +1337,12 @@
+         if (b <= a) return;
+         if (!llama_memory_seq_rm(mem, 0, a, b)) {
+             LOG_ERR("o5 window: llama_memory_seq_rm [%d, %d) failed\n", a, b);
++            if (o5_fc_window(c)) c->llm_fail_reason.store("fc_window_failed");
+         }
+     };
+     for (const auto & s : sorted) { rm(p, s.p0); p = std::max(p, s.p1); }
+     rm(p, n_past0);
++    if (o5_fc_window(c) && c->llm_fail_reason.load()) return;
+     std::vector<std::pair<int, int>> extra;
+     for (const auto & e : c->kv_extra_cells) {
+         if (e.first < keep_end || piece_of(e.first) >= 0) extra.push_back(e);
+@@ -1552,12 +1566,14 @@
+                              prev.size());
+     }
+     o5_window_relayout(c, w.prefix_end, pieces, w.prefix_end, /*compact*/ false);
++    if (o5_fc_window(c) && c->llm_fail_reason.load()) return;
+     w.prev_len = prev_len;
+     c->n_keep  = w.prefix_end + w.prev_len + w.suffix_len;
+     w.events++;
+     w.dropped_units += dropped;
+     o5_window_log_after(c, "kv_surgery", cells0, units0, n_past0, dropped,
+                         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
++    if (o5_fc_window(c)) return;  // never render FC tokens in diagnostics
+     print_with_timestamp("[o5-window] kv_surgery previous [%d, %d) + suffix [%d, %d), text: %s\n", w.prefix_end,
+                          w.prefix_end + w.prev_len, w.prefix_end + w.prev_len, c->n_keep,
+                          o5_window_tokens_text(c, w.prev_tokens).c_str());
+@@ -13644,6 +13660,41 @@
+     sliding_window_enforce(ctx_omni);
+ }
+ 
++// Group units until both the protocol and outstanding tool work are at a
++// safe boundary. This changes only the KV view, never the constraint feeder,
++// token history, unit counter, call IDs, event queue or sampling state.
++static bool o5_fc_window_commit(omni_context * c) {
++    auto & w = c->o5_window;
++    if (c->llm_fail_reason.load() || !c->fc_protocol_error.empty() ||
++        c->fc_feeder->pos() != c->fc_history.size() ||
++        w.cfg.mode != O5WindowMode::KV_SURGERY || w.prefix_end != c->n_keep ||
++        c->sliding_window_config.mode != "off") return false;
++    const auto state = c->fc_fsm->snapshot();
++    if (state.phase != omni::fc::Phase::BetweenUnits || state.unit_index != c->fc_unit_index) return false;
++    if (!c->fc_fsm->can_end_session() || state.turn_open || state.eos_owed ||
++        c->fc_ns_block != omni_context::FcBlock::None) return true;
++    {
++        std::lock_guard<std::mutex> lock(c->fc_state_mtx);
++        if (c->fc_tool_calls->has_pending_state()) return true;
++    }
++    // next_p0 still points to the start of the entire protected exchange.
++    o5_window_unit_end(c);
++    if (o5_window_live_cells(c) <= w.cfg.context_max_tokens) return true;
++    const int events = w.events;
++    o5_window_enforce(c);
++    if (c->llm_fail_reason.load()) return false;
++    if (w.events == events) return w.units.size() == 1;  // a single group cannot be split
++    int cells = w.prefix_end;
++    for (const auto & u : w.units) cells += u.cells;
++    if (cells != o5_window_live_cells(c) || w.next_p0 != c->n_past ||
++        c->n_keep != w.prefix_end ||
++        llama_memory_seq_pos_max(llama_get_memory(c->ctx_llama), 0) != c->n_past - 1) {
++        c->llm_fail_reason.store("fc_window_failed");
++        return false;
++    }
++    return true;
++}
++
+ static bool duplex_decode_non_spoken_o5(omni_context * ctx_omni, common_params * params,
+                                         const std::string & debug_dir) {
+     (void) debug_dir;
+@@ -13744,14 +13795,18 @@
+     }
+ 
+     // an FC unit is complete once </unit> is written (spoken + non-spoken slots)
+-    o5_window_unit_end(ctx_omni);
++    const int n_past_after_decode = ctx_omni->n_past;
++    if (o5_fc_window(ctx_omni)) {
++        if (!o5_fc_window_commit(ctx_omni)) return false;
++    } else {
++        o5_window_unit_end(ctx_omni);
++    }
+ 
+     omni::fc::FcOutputEvent ev;
+     ev.type = omni::fc::FcOutputEventType::UnitCommitted;
+     ev.unit_index = ctx_omni->fc_unit_index;
+     fc_emit(ctx_omni, std::move(ev));
+     {
+-        const int n_past_after_decode = ctx_omni->n_past;
+         const double ns_ms = std::chrono::duration<double, std::milli>(
+             std::chrono::high_resolution_clock::now() - t_ns0).count();
+         print_with_timestamp("[prof] llm decode (fc non-spoken) n_past=%d->%d tokens=%d ms=%.1f steps=%d\n",
+@@ -14791,7 +14846,9 @@
+         }
+     }
+     if (index == 0 && !ctx_omni->system_prompt_initialized) {
+-        print_with_timestamp("stream_prefill: n_past = %d\n voice_clone_prompt = %s\n assistant_prompt = %s\n", ctx_omni->n_past, voice_clone_prompt.c_str(), assistant_prompt.c_str());
++        if (!o5_fc_window(ctx_omni)) {
++            print_with_timestamp("stream_prefill: n_past = %d\n voice_clone_prompt = %s\n assistant_prompt = %s\n", ctx_omni->n_past, voice_clone_prompt.c_str(), assistant_prompt.c_str());
++        }
+         // tc-todo
+         // llama_kv_cache_clear(ctx_omni->ctx_llama);
+         
+@@ -14801,6 +14858,11 @@
+         //   <|audio_end|><|im_end|>
+         
+         if (ctx_omni->duplex_mode && ctx_omni->fc_mode) {
++            if (o5_fc_window(ctx_omni) && (std::getenv("OMNI_FC_TRACE") || duplex_trace_on(ctx_omni) ||
++                    ctx_omni->sliding_window_config.mode != "off")) {
++                LOG_ERR("O5 FC window requires tracing and legacy sliding disabled\n");
++                return false;
++            }
+             bool ok = true;
+             auto feed_sym = [&](omni::fc::Sym sym) {
+                 if (!ok) return;
+@@ -15075,7 +15137,24 @@
+                 if (ov.set_context_max_tokens)              wc.context_max_tokens = ov.context_max_tokens;
+                 if (ov.set_context_low_tokens)              wc.context_low_tokens = ov.context_low_tokens;
+             }
+-            omni_o5_window_configure(ctx_omni, wc);
++            if (o5_fc_window(ctx_omni)) {
++                // In FC the entire system, reference and tools form the prefix.
++                // At 8K leave 3072 cells for the next image or protected exchange.
++                const int size = ctx_omni->n_ctx_llm;
++                if (!wc.context_max_tokens) wc.context_max_tokens = size * 5 / 8;
++                if (!wc.context_low_tokens) wc.context_low_tokens = size * 3 / 8;
++                if ((wc.mode != O5WindowMode::CAPACITY && wc.mode != O5WindowMode::KV_SURGERY) ||
++                    wc.context_max_tokens >= size - 2048 || wc.context_low_tokens >= wc.context_max_tokens ||
++                    wc.context_low_tokens <= ctx_omni->n_keep || ctx_omni->n_keep <= 0) {
++                    LOG_ERR("O5 FC window requires a compatible mode, thresholds and prefix\n");
++                    return false;
++                }
++                wc.mode = O5WindowMode::KV_SURGERY;
++                ctx_omni->o5_window.prefix_end = ctx_omni->n_keep;
++                if (!omni_o5_window_configure(ctx_omni, wc)) return false;
++            } else {
++                omni_o5_window_configure(ctx_omni, wc);
++            }
+         }
+ 
+         print_with_timestamp("n_past = %d\n", ctx_omni->n_past);

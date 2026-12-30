@@ -63,6 +63,10 @@ bool Duplex::cut_reply() {
   return true;
 }
 
+bool Duplex::queue_event(const std::string&, const std::string&, std::string&) {
+  return true;  // This cancellation test substitutes the inference engine.
+}
+
 bool Duplex::add_tool_output(const std::string&, const std::string&,
                              std::string&) {
   return true;  // A poisoned provider must reject the result before this.

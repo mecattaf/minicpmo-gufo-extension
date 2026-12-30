@@ -62,8 +62,8 @@ cases below use a separate instruction.
   the start of the addressed second. Late and future images get their
   own rejected events. The correct unit retains its other inputs.
 - `--no-vision` expects a disabled-image receipt from a server without
-  vision enabled. Slices are a **server** setting. For the `slices` case,
-  launch Gufo with `--minicpmo-max-slices 4`. Replay never overrides it.
+  vision enabled. The optional fixture `slices` field requests a
+  per-picture maximum. Run with `OMNI_SLICE_CAP=6` for the inspection replay.
 - `--repeat 2 --cases repeat` sends two cycles in one connection and
   shifts image targets with the audio clock. Expect left, right, left,
   right in each cycle. Each cycle includes new pictures. The `hold`

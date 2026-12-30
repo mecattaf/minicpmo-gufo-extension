@@ -5,7 +5,7 @@
    "name": "minicpmo",
    "version": "0.1.0",
 -  "api_version": ">= 0.3.138",
-+  "api_version": ">= 0.3.140",
++  "api_version": ">= 0.3.141",
    "entry": "minicpmo_register",
    "registration_target": "gufo_minicpmo",
    "depends": [],

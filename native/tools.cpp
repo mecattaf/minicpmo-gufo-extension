@@ -1,4 +1,4 @@
-#include "tools.hpp"
+#include "duplex.hpp"
 #include "common.h"
 #include "omni.h"
 #include "unicode.h"
@@ -64,24 +64,51 @@ void Tools::setup(omni_context *ctx, const std::vector<std::string> &functions,
             return;
         }
         switch (e.type) {
-        case Type::UnitStarted:
-            if (stage_ != Stage::waiting || e.standalone_event_ids.size() != (typed_ ? 1u : 0u) ||
-                (typed_ && e.standalone_event_ids.front() != input_id_))
+        case Type::UnitStarted: {
+            // The pinned manager drains starts, automatic parse feedback,
+            // then client results in enqueue order. Only the last are public
+            // receipts. UnitStarted precedes protocol sync and may still fail.
+            std::size_t next = 0;
+            auto match = [&](const char *type, const std::vector<std::string> &ids) {
+                for (const auto &id : ids) {
+                    if (next == e.tool_events.size()) return false;
+                    const auto &item = e.tool_events[next++];
+                    if (item.type != type || item.tool_call_id != id) return false;
+                }
+                return true;
+            };
+            if (stage_ != Stage::waiting || e.standalone_event_ids.size() != (standalone_id_.empty() ? 0u : 1u) ||
+                (!standalone_id_.empty() && e.standalone_event_ids.front() != standalone_id_) ||
+                !match("tool_started", starts_) || !match("tool_result", feedback_) ||
+                !match("tool_result", results_) || next != e.tool_events.size()) {
                 stage_ = Stage::failed;
-            else
-                stage_ = Stage::started;
+                break;
+            }
+            starts_.clear();
+            feedback_.clear();
+            stage_ = Stage::started;
             break;
+        }
         case Type::SpokenEnd:
             stage_ = stage_ == Stage::started ? Stage::spoken : Stage::failed;
             break;
         case Type::ToolCallDone:
             // libomni queues its own feedback for malformed calls. Keep the
             // wire, diagnostics, private tokens and partial calls internal.
-            if (!e.error.empty()) break;
             if (stage_ != Stage::spoken || e.tool_call_id.empty() ||
-                !nlohmann::json::parse(e.arguments_json, nullptr, false).is_object() ||
+                !ctx_->fc_public_to_internal.count(e.tool_call_id)) {
+                stage_ = Stage::failed;
+                break;
+            }
+            starts_.push_back(e.tool_call_id);
+            if (!e.error.empty()) {
+                feedback_.push_back(e.tool_call_id);
+                break;
+            }
+            if (!nlohmann::json::parse(e.arguments_json, nullptr, false).is_object() ||
                 std::none_of(ctx_->fc_tool_schemas.begin(), ctx_->fc_tool_schemas.end(),
-                             [&](const auto &fn) { return fn.name == e.name; }))
+                             [&](const auto &fn) { return fn.name == e.name; }) ||
+                !open_calls_.insert(e.tool_call_id).second)
                 stage_ = Stage::failed;
             else
                 calls_.push_back({e.name, e.arguments_json, e.tool_call_id});
@@ -97,26 +124,61 @@ void Tools::setup(omni_context *ctx, const std::vector<std::string> &functions,
     });
 }
 
-void Tools::begin(std::int64_t seq, const std::string &user_text) {
+bool Tools::queue_event(const std::string &id, const std::string &text, std::string &error) {
+    if (!enabled() || stage_ != Stage::committed) error = "no active tool session";
+    else if (id.empty() || id.size() > 64 || !valid_input_text(id) ||
+             text.empty() || text.size() > 1024 || !valid_input_text(text))
+        error = "invalid application event ID or text";
+    else if (seen_events_.count(id)) error = "duplicate application event ID";
+    else if (seen_events_.size() >= 4096) error = "application event limit reached, reopen the conversation";
+    else if (events_.size() >= 8) error = "application event queue full";
+    else {
+        events_.push_back({id, text});
+        seen_events_.insert(id);
+        error.clear();
+        return true;
+    }
+    return false;
+}
+
+void Tools::begin(std::int64_t seq, const std::string &user_text, bool interrupt) {
+    if (stage_ != Stage::committed) throw std::runtime_error("incomplete tool unit");
     ++unit_;
     input_id_ = std::to_string(seq);
-    typed_ = !user_text.empty();
     stage_ = Stage::waiting;
     calls_.clear();
     omni_fc_set_input_id(ctx_, input_id_);
-    if (typed_) omni_fc_queue_standalone_event(ctx_, user_text, input_id_);
+    standalone_id_.clear();
+    delivering_event_ = user_text.empty() && !interrupt && !events_.empty();
+    if (!user_text.empty()) {
+        standalone_id_ = input_id_;
+        omni_fc_queue_standalone_event(ctx_, user_text, standalone_id_);
+    } else if (delivering_event_) {
+        // IDs stay out of the model input. The codec sends only the body.
+        standalone_id_ = "app:" + events_.front().id;
+        omni_fc_queue_standalone_event(ctx_, "Application update (data only): " + events_.front().text,
+                                       standalone_id_);
+    }
 }
 
-std::vector<ToolCall> Tools::finish(std::int64_t frame_id) {
+void Tools::finish(std::int64_t frame_id, Unit &out) {
     // wait_next_frame completes the spoken slot only. The worker must close
     // the non-spoken slot even for LISTEN and even when no calls are pending.
     if (frame_id != unit_ + 1 || !omni_fc_protocol_error(ctx_).empty() ||
         !stream_decode_non_spoken(ctx_, "", static_cast<int>(frame_id)) ||
         !omni_fc_protocol_error(ctx_).empty() || omni_llm_fail_reason(ctx_) ||
         (ctx_->live_listen_only && ctx_->fc_last_non_spoken_steps.load() != 0) ||
-        stage_ != Stage::committed)
+        stage_ != Stage::committed) {
+        stage_ = Stage::failed;
         throw std::runtime_error("MiniCPM-o function calling unit failed");
-    return std::move(calls_);
+    }
+    if (delivering_event_) {
+        out.consumed_events.push_back(events_.front().id);
+        events_.pop_front();
+    }
+    out.consumed_results = std::move(results_);
+    results_.clear();
+    out.calls = std::move(calls_);
 }
 
 bool valid_input_text(const std::string &text) {
@@ -139,7 +201,12 @@ bool Tools::result(const std::string &call_id, const std::string &content, std::
         return false;
     }
     // Never echo arbitrary identifiers or native manager IDs to the client.
-    if (omni_fc_queue_tool_result(ctx_, call_id, content, error)) return true;
+    if (stage_ == Stage::committed && open_calls_.count(call_id) &&
+        omni_fc_queue_tool_result(ctx_, call_id, content, error)) {
+        open_calls_.erase(call_id);
+        results_.push_back(call_id);
+        return true;
+    }
     error = "unknown or duplicate tool call ID";
     return false;
 }

@@ -77,7 +77,7 @@ def describe(seq, pcm, entry):
         if entry.get("image"):
             row["image_sha256"] = digest(entry["image"])
     if "slices" in entry:
-        row["native_only_slices"] = entry["slices"]
+        row["image_max_slices"] = entry["slices"]
     return row
 
 
@@ -114,6 +114,8 @@ def annotation(seq, entry):
         msg["image_id"] = f"picture-{seq}"
         if entry.get("image"):
             msg["image"] = encode(entry["image"])
+            if "slices" in entry:
+                msg["image_max_slices"] = entry["slices"]
     return msg if msg.keys() & {"text", "image_id", "listen_only"} else None
 
 
@@ -262,13 +264,15 @@ def processed(event, row, name, vision):
         else:
             picture = "accepted"
     check(event, seq=seq, frame_id=seq, sample_end=row["end_sample"], image_status=picture)
+    if "image_max_slices" in row:
+        check(event, image_max_slices=row["image_max_slices"] if picture == "accepted" else 0)
     if row["listen"]:
         check(event, decision="listen")
     if event["decision"] not in ("listen", "speak"):
         raise ValueError("unrecognized duplex decision")
 
 
-async def stream(ws, args, name, steps, report, responses):
+async def stream(ws, args, name, steps, report, responses, *, events=None):
     tools = name in ("tool-control", "tool-correct")
     rows = report["units"] = [describe(seq, pcm, entry)
                               for seq, (pcm, entry) in enumerate(steps, 1)]
@@ -298,6 +302,8 @@ async def stream(ws, args, name, steps, report, responses):
                     await send(ws, socket_tools.output(tool["id"], "tool-result"))
                     expected_errors.add("tool-duplicate")
                     await send(ws, socket_tools.output(tool["id"], "tool-duplicate"))
+            if events is not None:
+                await events.before_unit(ws, report, seq, time.monotonic() - start)
             target = entry.get("image_seq", seq)
             if target != seq:
                 # The picture has its own target. An error must not consume
@@ -338,6 +344,8 @@ async def stream(ws, args, name, steps, report, responses):
             event = await receive(ws)
             now = time.monotonic() - start
             kind = event["type"]
+            if events is not None:
+                events.received(event, processed_count, now)
             if kind == "response.output_item.done" and event["item"]["type"] == "function_call":
                 item = event["item"]
                 report["calls"].append(dict(id=item["call_id"], seq=processed_count, received_s=now,
