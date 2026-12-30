@@ -291,7 +291,20 @@ def score(report, updates, vision, cut):
         completion = [r.get("reply", {}).get("done_s", r["processed_s"]) - r["seq"] for r in rows]
         result.update(peak_send_drift_ms=round(max(r["max_send_lag_ms"] for r in rows), 2),
                       peak_lag_ms=round(1000*max(completion), 2), late_units=sum(t > 1 for t in completion))
+        # Prefix match times use the same release boundary as the clock.
+        # Publish timings only, never the underlying application data.
+        prefix = ""
+        result["first_fact_ms"] = None
+        for row in rows[RELEASE-1:]:
+            reply = row.get("reply", {})
+            for offset, at in reply.get("offsets", []):
+                if result["first_fact_ms"] is None and re.search(
+                        r"\b(maple|green|tiger|snow(?:ing|y|fall)?" + ("|red" if vision else "") + r")\b",
+                        prefix + reply["text"][:offset], re.I):
+                    result["first_fact_ms"] = round(1000*(at-RELEASE), 2)
+            prefix += reply.get("text", "")
         if report["mode"] == "audio":
+            result["release_signal_ms"] = round(1000*(signal-RELEASE), 2) if signal is not None else None
             result["playback"] = playback(report["chunks"], updates[FIRST]["sent_s"], cut)
     return result
 

@@ -225,6 +225,7 @@ class Responses:
             if (self.mode == "text") != (kind == "response.output_text.delta") or unit["listen"]:
                 raise ValueError("text delta does not match selected output")
             reply["text"] += event["delta"]
+            reply.setdefault("offsets", []).append((len(reply["text"]), now))
             if reply["text"].strip():
                 reply.setdefault("first_text_s", now)
         elif kind == "response.done":

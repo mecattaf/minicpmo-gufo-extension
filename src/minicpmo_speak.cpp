@@ -54,6 +54,33 @@ bool HasTensor(const GgufReader& reader, std::string_view name, GgmlType type,
   return tensor && tensor->type == type && tensor->dimensions == shape;
 }
 
+// O5's five-step template has a variable number of prompt frames. Both
+// attention caches must use the same length. GGML pads absent axes with 1,
+// e.g. the native exporter writes [192] and the Python one writes [192, 1].
+bool ValidPromptCache(const GgufReader& reader) {
+  const auto* att = reader.FindTensor("prompt_cache.estimator_att_cache");
+  if (!att || att->dimensions.size() != 4)
+    return false;
+  const auto frames = att->dimensions[1];
+  if (!frames || frames % 2)
+    return false;
+  using Shape = std::array<std::uint64_t, 4>;
+  const auto matches = [&](std::string_view name, Shape expected) {
+    const auto* tensor = reader.FindTensor(name);
+    if (!tensor || tensor->type != GgmlType::kF32 ||
+        tensor->dimensions.size() > expected.size())
+      return false;
+    Shape shape{1, 1, 1, 1};
+    std::copy(tensor->dimensions.begin(), tensor->dimensions.end(), shape.begin());
+    return shape == expected;
+  };
+  return matches("prompt_cache.spk_cb", {192, 1, 1, 1}) &&
+         matches("prompt_cache.conformer_cnn_cache", {512, 6, 1, 1}) &&
+         matches("prompt_cache.conformer_att_cache", {128, frames, 8, 10}) &&
+         matches("prompt_cache.estimator_cnn_cache", {1024, 2, 80, 2}) &&
+         matches("prompt_cache.estimator_att_cache", {128, frames, 640, 2});
+}
+
 fs::path Decoder(std::string_view root) {
   fs::path path(root);
   if (fs::is_directory(path)) {
@@ -95,9 +122,8 @@ void CheckWeights(const fs::path& path) {
     auto part = Open(path.parent_path() / file.path, file.architecture,
                      file.tensors);
     if (std::string_view(file.architecture) == "t2w_prompt_cache" &&
-        !HasTensor(*part, "prompt_cache.estimator_att_cache", GgmlType::kF32,
-                   {128, 302, 640, 2}))
-      throw std::invalid_argument("expected the matching Token2Wav prompt cache");
+        !ValidPromptCache(*part))
+      throw std::invalid_argument("expected a matching five-step Token2Wav prompt cache");
   }
 }
 

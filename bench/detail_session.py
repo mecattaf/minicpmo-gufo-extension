@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import re
 from pathlib import Path
 import wave
 
@@ -100,7 +101,19 @@ async def run(args):
         signal = next((c["sound_start_s"] for c in report["chunks"]
                        if start <= c["seq"] <= end and c["sound_start_s"] is not None), None)
         text = "".join(t for seq, t in result["text"] if start <= seq <= end)
+        # Time the delta completing the expected digits. Check the final
+        # transcript for corrections or negation before treating it as correct.
+        prefix = ""
+        matched = None
+        for row in report["units"][start-1:end]:
+            reply = row.get("reply", {})
+            for offset, at in reply.get("offsets", []):
+                digits = re.sub(r"\D", "", prefix + reply["text"][:offset])
+                if expected in digits and matched is None:
+                    matched = at
+            prefix += reply.get("text", "")
         result["questions"].append(dict(expected=expected, text=text,
+             digits_ms=round(1000*(matched-caller_end), 1) if matched is not None and not args.fast else None,
              gap_ms=round(1000*(signal-caller_end), 1) if signal is not None and not args.fast else None))
     print(json.dumps(result, separators=(",", ":"), allow_nan=False))
 
