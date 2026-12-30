@@ -1,0 +1,317 @@
+{
+  "order": [
+    "wait",
+    "stream",
+    "device"
+  ],
+  "pairs": [
+    {
+      "case": "count-normal",
+      "mismatch": [],
+      "baseline_sha256": "fb2ef73e81b402cb6c5acbd092d4cbfd8ff1a78ac4c827f1d1471869b406988c",
+      "stages": [
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 531.72,
+            "pcm": 531.78
+          },
+          "lead_ms": [
+            0.06,
+            1.78,
+            1.78
+          ]
+        },
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 314.46,
+            "pcm": 554.59
+          },
+          "lead_ms": [
+            231.76,
+            242.95,
+            242.95
+          ]
+        },
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 298.08,
+            "pcm": 539.11
+          },
+          "lead_ms": [
+            229.32,
+            241.03,
+            241.03
+          ]
+        }
+      ]
+    },
+    {
+      "case": "hold",
+      "mismatch": [],
+      "baseline_sha256": "c4f38696624567ed7397c7b5e228e9b85533b37a15eb31fb722ab043d24e9ecd",
+      "stages": [
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 529.31,
+            "pcm": 529.35
+          },
+          "lead_ms": [
+            0.07,
+            1.23,
+            1.23
+          ]
+        },
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 320.03,
+            "pcm": 535.28
+          },
+          "lead_ms": [
+            234.38,
+            310.15,
+            310.15
+          ]
+        },
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 307.61,
+            "pcm": 518.36
+          },
+          "lead_ms": [
+            228.0,
+            307.25,
+            307.25
+          ]
+        }
+      ]
+    },
+    {
+      "case": "left-circle",
+      "mismatch": [],
+      "baseline_sha256": "469b0ef61a5e0a43c9935f7ea8b32533bd22a21f80337e270b09ab5537234d6b",
+      "stages": [
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 490.23,
+            "pcm": 491.46
+          },
+          "lead_ms": [
+            0.64,
+            1.23,
+            1.23
+          ]
+        },
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 323.21,
+            "pcm": 673.99
+          },
+          "lead_ms": [
+            294.31,
+            350.78,
+            350.78
+          ]
+        },
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 384.35,
+            "pcm": 592.8
+          },
+          "lead_ms": [
+            220.19,
+            231.92,
+            231.92
+          ]
+        }
+      ]
+    },
+    {
+      "case": "right-square",
+      "mismatch": [],
+      "baseline_sha256": "597736df6a013f020bc9f7341a3683d976d9da6f16871617f040fa9b7a2a5d25",
+      "stages": [
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 448.96,
+            "pcm": 449.01
+          },
+          "lead_ms": [
+            0.55,
+            1.06,
+            1.06
+          ]
+        },
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 278.98,
+            "pcm": 522.68
+          },
+          "lead_ms": [
+            240.47,
+            243.7,
+            243.7
+          ]
+        },
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 265.0,
+            "pcm": 440.66
+          },
+          "lead_ms": [
+            205.69,
+            235.73,
+            235.73
+          ]
+        }
+      ]
+    },
+    {
+      "case": "stop",
+      "mismatch": [],
+      "baseline_sha256": "e1b9ed95de02b9cdaf587bab900654722121b7d63483b35b998e70e36a4558de",
+      "stages": [
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 529.44,
+            "pcm": 530.43
+          },
+          "lead_ms": [
+            0.99,
+            1.22,
+            1.22
+          ]
+        },
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 313.0,
+            "pcm": 527.18
+          },
+          "lead_ms": [
+            231.28,
+            240.35,
+            240.35
+          ]
+        },
+        {
+          "first_signal_unit": 4,
+          "initial_ms": {
+            "text": 302.28,
+            "pcm": 512.18
+          },
+          "lead_ms": [
+            230.37,
+            236.91,
+            236.91
+          ]
+        }
+      ]
+    },
+    {
+      "case": "typed",
+      "mismatch": [],
+      "baseline_sha256": "c3f81ba71faedbbc6b0304effcb0629519f79d72a435e9d1d7200a469f1fae3f",
+      "stages": [
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 511.29,
+            "pcm": 511.33
+          },
+          "lead_ms": [
+            0.05,
+            0.05,
+            0.05
+          ]
+        },
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 231.18,
+            "pcm": 504.87
+          },
+          "lead_ms": [
+            281.08,
+            288.47,
+            288.47
+          ]
+        },
+        {
+          "first_signal_unit": 5,
+          "initial_ms": {
+            "text": 237.92,
+            "pcm": 612.29
+          },
+          "lead_ms": [
+            340.96,
+            374.37,
+            374.37
+          ]
+        }
+      ]
+    }
+  ],
+  "host": {
+    "count": 10,
+    "per_session": [
+      2,
+      1,
+      1,
+      2,
+      2,
+      2
+    ],
+    "median_ms": 20.965,
+    "elapsed_ms": [
+      19.97,
+      25.51,
+      21.06,
+      20.87,
+      18.24,
+      27.02,
+      18.11,
+      27.37,
+      17.99,
+      26.76
+    ],
+    "max_host_bytes": 65864428
+  },
+  "device": {
+    "count": 10,
+    "per_session": [
+      2,
+      1,
+      1,
+      2,
+      2,
+      2
+    ],
+    "median_ms": 2.41,
+    "elapsed_ms": [
+      40.47,
+      1.16,
+      2.17,
+      2.65,
+      2.79,
+      1.7,
+      3.12,
+      1.1,
+      2.8,
+      1.1
+    ],
+    "max_host_bytes": 748
+  }
+}

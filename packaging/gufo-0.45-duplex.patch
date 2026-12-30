@@ -16,7 +16,7 @@
 +an active response. Providers must be rebuilt against the new header.
 --- /dev/null
 +++ b/include/gufo/ext/changes/0.3/voice-duplex-units.md
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,53 @@
 +# Fixed-size continuous voice units
 +
 +Providers can opt into annotation and completion events by returning a
@@ -31,7 +31,8 @@
 +The cleared event reports the new sample_start after the discarded samples.
 +Each append may contain at most one unit and can cross a unit boundary.
 +
-+Optional fields include event_id, capture_ms (nonnegative integer), text
++Optional fields include event_id (1 to 512 UTF-8 bytes without NUL),
++capture_ms (nonnegative integer), text
 +(up to 2048 UTF-8 bytes), listen_only and interrupt (booleans), image_id (up to 64 bytes)
 +and image (base64, up to 2 MiB decoded, requires image_id). The provider
 +checks image format and pixel limits. An image_id alone reports a missing
@@ -66,6 +67,9 @@
 +On worker queue overflow the server closes the session to prevent sample
 +drift. It attempts to send duplex_input_overflow and close code 1013.
 +Reconnect with a fresh conversation and restart the sample clock at zero.
++
++For fixed-size duplex, errors omit invalid correlation IDs and replace
++diagnostic messages longer than 2048 bytes with a generic explanation.
 --- a/src/ext/asr.hpp
 +++ b/src/ext/asr.hpp
 @@ -187,6 +187,8 @@
@@ -220,17 +224,110 @@
                  config,
                  settings: Settings::default(),
                  responses: 0,
-@@ -362,6 +393,9 @@
-                     "response_cancel_not_active",
+@@ -292,6 +323,9 @@
+     }
+ 
+     pub fn error_event(&self, message: &str, client_event: &str, code: &str) -> String {
++        if self.fixed_duplex() {
++            return self.duplex_error_event(message, client_event, code);
++        }
+         self.shared.error_event(message, client_event, code)
+     }
+ 
+@@ -307,7 +341,7 @@
+         let message = match parse_value(raw, CLIENT_EVENT_LIMITS) {
+             Ok(v) => v,
+             Err(e) => {
+-                return ClientDecision::Error(self.shared.error_event(
++                return ClientDecision::Error(self.error_event(
+                     &format_json_error(e),
+                     "",
+                     "invalid_request",
+@@ -315,7 +349,7 @@
+             }
+         };
+         let Some(obj) = message.as_object() else {
+-            return ClientDecision::Error(self.shared.error_event(
++            return ClientDecision::Error(self.error_event(
+                 "event must be an object",
+                 "",
+                 "invalid_request",
+@@ -324,7 +358,7 @@
+         let client_event = member_str(obj, "event_id");
+         let kind = member_str(obj, "type");
+         if kind.starts_with('_') {
+-            return ClientDecision::Error(self.shared.error_event(
++            return ClientDecision::Error(self.error_event(
+                 &format!("unsupported realtime conversation event: {kind}"),
+                 client_event,
+                 "invalid_request",
+@@ -332,7 +366,7 @@
+         }
+         if kind == "input_audio_buffer.append" && vad_active {
+             if let Err(msg) = check_members(obj, &["type", "event_id", "audio"], "event") {
+-                return ClientDecision::Error(self.shared.error_event(
++                return ClientDecision::Error(self.error_event(
+                     &msg,
+                     client_event,
+                     "invalid_request",
+@@ -340,27 +374,28 @@
+             }
+             return match decode_audio_pcm(obj.get("audio")) {
+                 Ok(pcm) => ClientDecision::VadAudio(pcm),
+-                Err(msg) => ClientDecision::Error(self.shared.error_event(
+-                    &msg,
+-                    client_event,
+-                    "invalid_request",
+-                )),
++                Err(msg) => {
++                    ClientDecision::Error(self.error_event(&msg, client_event, "invalid_request"))
++                }
+             };
+         }
+         if kind == "response.cancel" {
+             if let Err(msg) = check_members(obj, &["type", "event_id", "response_id"], "event") {
+-                return ClientDecision::Error(self.shared.error_event(
++                return ClientDecision::Error(self.error_event(
+                     &msg,
+                     client_event,
+                     "invalid_request",
                  ));
              }
+             if !responding {
+-                return ClientDecision::Error(self.shared.error_event(
++                return ClientDecision::Error(self.error_event(
+                     "no response is in progress",
+                     client_event,
+                     "response_cancel_not_active",
+                 ));
++            }
 +            if let Some(slot) = self.duplex_cancel.get() {
 +                return slot.cancel(self, obj);
-+            }
+             }
              return ClientDecision::Cancel;
          }
-         ClientDecision::Queue
-@@ -497,7 +531,9 @@
+@@ -404,17 +439,17 @@
+         let message = match parse_value(raw, CLIENT_EVENT_LIMITS) {
+             Ok(v) => v,
+             Err(e) => {
+-                let err = self.shared.error_event(&format_json_error(e), "", "invalid_request");
++                let err = self.error_event(&format_json_error(e), "", "invalid_request");
+                 return if host.send_event(&err) { Ok(false) } else { Err(Closed) };
+             }
+         };
+         let client_event =
+-            message.as_object().map(|o| member_str(o, "event_id").to_string()).unwrap_or_default();
++            message.as_object().map(|o| member_str(o, "event_id")).unwrap_or_default();
+         match self.dispatch_client_event(&mut state, &message, audio_open, host) {
+             Ok(start_response) => Ok(start_response),
+             Err(DispatchError::Closed) => Err(Closed),
+             Err(DispatchError::Protocol(msg)) => {
+-                let err = self.shared.error_event(&msg, &client_event, "invalid_request");
++                let err = self.error_event(&msg, client_event, "invalid_request");
+                 if host.send_event(&err) { Ok(false) } else { Err(Closed) }
+             }
+         }
+@@ -497,7 +532,9 @@
              "response.created",
              Some(("response", Value::Object(active.response.clone()))),
          );
@@ -240,7 +337,7 @@
              return Err(Closed);
          }
          Ok((active.settings.clone(), active.response_id.clone()))
-@@ -558,6 +594,9 @@
+@@ -558,6 +595,9 @@
          let Some(mut active) = state.active_response.take() else {
              return Err(Closed);
          };
@@ -250,7 +347,7 @@
          let status = if !outcome.ok {
              "failed"
          } else if outcome.cancelled {
-@@ -672,7 +711,11 @@
+@@ -672,7 +712,11 @@
          for call in &outcome.calls {
              let call_item = self.shared.next_item_id();
              let index = output.len() as i64;
@@ -263,7 +360,7 @@
              let mut entry = Object::new();
              push_member(&mut entry, "id", Value::String(call_item.clone()));
              push_member(&mut entry, "object", Value::String("realtime.item".to_string()));
-@@ -772,6 +815,16 @@
+@@ -772,6 +816,16 @@
              .as_object()
              .ok_or_else(|| DispatchError::Protocol("event must be an object".to_string()))?;
          let kind = member_str(obj, "type");
@@ -280,7 +377,7 @@
          match kind {
              "session.update" => {
                  check_members(obj, &["type", "event_id", "session"], "event")?;
-@@ -912,6 +965,12 @@
+@@ -912,6 +966,12 @@
                          set_member(next_obj, name, value.clone());
                      }
                  }
@@ -293,7 +390,7 @@
                  if settings.reasoning && settings.audio_output {
                      return Err(DispatchError::Protocol(
                          "reasoning applies to text output_modalities".to_string(),
-@@ -1033,17 +1092,42 @@
+@@ -1033,17 +1093,42 @@
                  state.previous_item = before;
                  self.emit_deleted(latest, host)
              }
@@ -337,7 +434,7 @@
                  if !host.send_event(&ev) {
                      return Err(DispatchError::Closed);
                  }
-@@ -1080,7 +1164,12 @@
+@@ -1080,7 +1165,12 @@
                  let item_kind = member_str(item_obj, "type");
                  // System items only change the instructions, so they may
                  // arrive while the user speaks.
@@ -351,7 +448,7 @@
                  } else {
                      return Err(DispatchError::Protocol(
                          "commit or clear the audio buffer before adding an item".to_string(),
-@@ -1111,6 +1200,11 @@
+@@ -1111,6 +1201,11 @@
                          return Err(DispatchError::Protocol(
                              "function_call_output needs call_id and a string output".to_string(),
                          ));
@@ -363,7 +460,7 @@
                      }
                      if state.outputs.len() >= MAX_PENDING_OUTPUTS {
                          return Err(DispatchError::Protocol(
-@@ -1158,6 +1252,11 @@
+@@ -1158,6 +1253,11 @@
                      return Err(DispatchError::Protocol(
                          "message content must be a list".to_string(),
                      ));
@@ -375,7 +472,7 @@
                  }
                  flush_outputs(state, host)?;
                  let mut text = String::new();
-@@ -1717,35 +1816,6 @@
+@@ -1717,35 +1817,6 @@
          .ok_or_else(|| "audio must be base64 PCM16 (mono, 24 kHz)".to_string())
  }
  
@@ -411,7 +508,7 @@
  fn parse_output_tokens(value: &Value) -> Result<usize, String> {
      if value.as_str() == Some("inf") {
          return Ok(MAX_OUTPUT_TOKENS);
-@@ -2061,9 +2131,28 @@
+@@ -2061,9 +2132,28 @@
          delete_fails: bool,
          recorded_bytes: usize,
          no_response_options: bool,
@@ -440,7 +537,7 @@
          fn send_event(&mut self, json: &str) -> bool {
              self.events.push(json.to_string());
              true
-@@ -2095,6 +2184,7 @@
+@@ -2095,6 +2185,7 @@
  
          fn clear_audio(&mut self) -> Result<(), String> {
              self.cleared_calls += 1;
@@ -448,7 +545,7 @@
              self.audio_bytes = 0;
              Ok(())
          }
-@@ -2146,6 +2236,8 @@
+@@ -2146,6 +2237,8 @@
              encode_base64(&vec![1u8; bytes])
          )
      }
@@ -457,7 +554,7 @@
  
      // Open WebUI 0.13 voice calls: input transcription, a voice, server turn
      // detection that waits for response.create, and deletion of rejected
-@@ -2709,6 +2801,7 @@
+@@ -2709,6 +2802,7 @@
              input_tokens: 4,
              output_tokens: 2,
              calls: vec![FunctionCall {
@@ -502,7 +599,7 @@
 +}
 --- /dev/null
 +++ b/src/protocol/realtime_voice/src/session/tests/duplex.rs
-@@ -0,0 +1,494 @@
+@@ -0,0 +1,539 @@
 +use super::*;
 +
 +#[test]
@@ -997,13 +1094,59 @@
 +        ClientDecision::Cancel
 +    );
 +}
++
++#[test]
++fn duplex_errors_keep_only_bounded_correlation_fields() {
++    let (session, mut host) = fixed_units();
++    let long = "x".repeat(4096);
++    let raw =
++        format!(r#"{{"type":"input_audio_buffer.annotate","event_id":"{long}","sample_start":0}}"#);
++    assert!(!dispatch(&session, &mut host, &raw));
++    let err = host.events.last().unwrap();
++    assert_eq!(event_type(err), "error");
++    assert!(!err.contains(&long));
++    assert!(host.units.annotations.is_empty());
++
++    let raw = format!(r#"{{"type":"_{long}","event_id":"corr"}}"#);
++    let ClientDecision::Error(err) = session.classify_client_event(raw.as_bytes(), false, false)
++    else {
++        panic!("invalid event accepted")
++    };
++    assert!(!err.contains(&long));
++    assert!(err.contains(r#""event_id":"corr""#));
++}
++
++#[test]
++fn duplex_rejects_bad_correlation_without_changing_legacy_errors() {
++    let (session, _) = fixed_units();
++    let legacy = Session::new("other".into(), "voice".into());
++    let valid = "é".repeat(256);
++    let oversize = format!("{valid}x");
++    for id in [&valid, &oversize] {
++        let raw = format!(r#"{{"type":"response.cancel","event_id":"{id}"}}"#);
++        for current in [&session, &legacy] {
++            let ClientDecision::Error(err) =
++                current.classify_client_event(raw.as_bytes(), false, false)
++            else {
++                panic!("unexpected cancellation")
++            };
++            assert_eq!(err.contains(&valid), !current.fixed_duplex() || id == &valid);
++        }
++    }
++    let raw = br#"{"type":"response.cancel","event_id":"secret\u0000id"}"#;
++    let ClientDecision::Error(err) = session.classify_client_event(raw, false, false) else {
++        panic!("unexpected cancellation")
++    };
++    assert!(!err.contains("secret"));
++}
 --- /dev/null
 +++ b/src/protocol/realtime_voice/src/session/units.rs
-@@ -0,0 +1,369 @@
+@@ -0,0 +1,387 @@
 +//! Optional fixed-size duplex units. Only accepted audio advances the clock.
 +
 +use super::*;
 +
++const MAX_DUPLEX_EVENT_ID: usize = 512;
 +const IMAGE_LIMIT: usize = 2 << 20;
 +const TEXT_LIMIT: usize = 2048;
 +
@@ -1098,7 +1241,7 @@
 +        let mut unit = Annotation { sample_start: self.start, ..Annotation::default() };
 +        let mut fields = receipt(self.start);
 +        if obj.get("event_id").is_some() {
-+            let id = string(obj, "event_id", 512)?;
++            let id = string(obj, "event_id", MAX_DUPLEX_EVENT_ID)?;
 +            push_member(&mut fields, "client_event_id", Value::String(id.into()));
 +        }
 +        if let Some(content) = content {
@@ -1309,6 +1452,23 @@
 +}
 +
 +impl Session {
++    pub(super) fn duplex_error_event(
++        &self,
++        message: &str,
++        client_event: &str,
++        code: &str,
++    ) -> String {
++        // Invalid field names, event types and IDs can be as large as the
++        // incoming JSON. Never reflect these in a duplex error unbounded.
++        let id = if client_event.len() > MAX_DUPLEX_EVENT_ID || client_event.contains('\0') {
++            ""
++        } else {
++            client_event
++        };
++        let reason = if message.len() > 2048 { "invalid duplex request" } else { message };
++        self.shared.error_event(reason, id, code)
++    }
++
 +    pub fn fixed_duplex(&self) -> bool {
 +        self.duplex_cancel.get().is_some()
 +    }
@@ -1334,7 +1494,7 @@
 +        let id = message
 +            .as_ref()
 +            .and_then(Value::as_object)
-+            .and_then(|obj| string(obj, "event_id", 512).ok());
++            .and_then(|obj| string(obj, "event_id", MAX_DUPLEX_EVENT_ID).ok());
 +        let mut error = Object::new();
 +        push_member(&mut error, "type", Value::String("server_error".into()));
 +        push_member(&mut error, "code", Value::String("duplex_input_overflow".into()));

@@ -372,20 +372,24 @@ class Transport(unittest.IsolatedAsyncioTestCase):
                                        listen_only=note.get("listen_only", False),
                                        interrupt=note.get("interrupt", False),
                                        text_accepted=note.get("text") == "What was the code word?",
+                                       turn_id=1 if seq < 12 else 2, turn_end=seq == 12,
                                        decision="speak" if seq in (5, 12) else "listen"))
                 if seq in (5, 12):
                     queue.put_nowait(dict(type="response.output_audio.delta", delta=tone))
                     queue.put_nowait(dict(type="response.output_audio_transcript.delta",
                                           delta="Five" if seq == 5 else "Lobster"))
 
-        io = Loopback(b"\x80\x20" * (14*RATE), talk.Conversation())
         sleep = asyncio.sleep
-        with patch("socket_talk.asyncio.sleep", lambda _: sleep(0)):
-            await asyncio.wait_for(io.exercise(Fake()), 5)
-        self.assertEqual(frames, io.source)
-        self.assertEqual(io.report["after"], "Lobster")
-        self.assertEqual(io.report["suppressed_samples"], 28000)
-        self.assertEqual(io.played[6*SECOND:11*SECOND], SILENCE * 5)
+        for enabled in (False, True):
+            frames.clear()
+            io = Loopback(b"\x80\x20" * (14*RATE), talk.Conversation(adaptive_buffer=enabled))
+            with patch("socket_talk.asyncio.sleep", lambda _: sleep(0)):
+                await asyncio.wait_for(io.exercise(Fake()), 5)
+            self.assertEqual(frames, io.source)
+            self.assertEqual(io.report["after"], "Lobster")
+            self.assertEqual(io.report["suppressed_samples"], 28000)
+            self.assertEqual(io.report["reserves"], [dict(seq=5, ms=150)] if enabled else [])
+            self.assertEqual(io.played[6*SECOND:11*SECOND], SILENCE * 5)
 
     async def test_old_client_and_recovery(self):
         args = SimpleNamespace(mode="audio", no_vision=False, fast=True, cancel=False)

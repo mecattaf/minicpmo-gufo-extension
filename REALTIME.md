@@ -188,3 +188,19 @@ but cannot guarantee how the model paraphrases a result.
 
 See [the socket replays](bench/socket_README.md) and
 [the delayed tool test](bench/fc/README.md) for executable examples.
+
+## Transcript lifecycle
+
+An early delta can describe a response that is cancelled before any
+audio arrives. Keep the text provisional under its response ID until
+`response.done`. If the status is `cancelled`, discard the provisional
+caption or mark it cancelled. A later unit can repeat those words.
+For example, the synthetic cancellation probe received “Two plus two is”
+twice on Q4. The first occurrence carried no audio.
+
+Only the first speaking unit of an ordinary voice reply can roll back
+to its pre-reply snapshot. The model may accept more user input before
+it emits its first audio. Cancelling a later callback must preserve
+that newer input. For tool sessions and text output there is no native
+reply rollback. Continue using the interrupt control to end an ongoing
+spoken turn.

@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Exercise delayed tool results on either side of 15 minutes of observation."""
+"""Exercise delayed tool results across a long session or a targeted context trim.
+
+The experimental --crossing run needs a dedicated window-enabled server with
+OMNI_O5_FC_WINDOW=1 OMNI_O5_CONTEXT_MAX_TOKENS=820 OMNI_O5_CONTEXT_LOW_TOKENS=720.
+Expect the first threshold crossing during a pending call and the first visible
+drop on the quiet unit that consumes its result. Ask for the forecast only after
+the drop. Check rain here and snow in a fresh session. These are keyword checks.
+Confirm the trim with server counters and inspect the actual replies for meaning.
+"""
 import argparse
 import asyncio
 import json
@@ -9,6 +17,10 @@ import time
 from urllib.parse import urlsplit
 
 from quiet import INSTRUCTIONS, replay, socket_tools
+
+# For the short window experiment the server must use matching thresholds.
+# Keep enough completed quiet units to observe a net drop on the result unit.
+LEAD, HIGH, LOW = 12, 820, 720
 
 
 def observation(args):
@@ -108,7 +120,10 @@ async def session(args, report, request, reset, stale):
         await reject(ws, stale)
         report["stale_rejected"] = stale
         steps = list(request)
-        if not reset:
+        crossing = args.crossing and not reset
+        if crossing:
+            steps = [(replay.SILENCE, {"listen": True})] * LEAD + steps
+        elif not reset:
             steps.extend(observation(args))
             steps.append((replay.SILENCE, {"text": "Please check the weather in Oslo right now. Use get_weather."}))
             steps.extend([(replay.SILENCE, {})] * 23)
@@ -121,9 +136,13 @@ async def session(args, report, request, reset, stale):
                 offset = seq - call["seq"]
                 if offset == 2 and not entry:
                     entry = {"text": "While we wait, what is two plus two?"}
+                if crossing and offset in (7, 8):
+                    entry = {"listen": True}
+                if crossing and offset == 9:
+                    entry = {"text": "What forecast did you receive for Paris? Answer briefly. No more lookups."}
                 if offset == 8:
                     result = socket_tools.output(call["id"], "result")
-                    if seq > 24:
+                    if crossing or seq > 24:
                         result["item"]["output"] = '{"forecast":"rain","internal":"ZXR948"}'
                     await replay.send(ws, result)
                     ack = await receive(ws)
@@ -131,6 +150,7 @@ async def session(args, report, request, reset, stale):
                     replay.check(ack["item"], type="function_call_output", call_id=call["id"],
                                  output=result["item"]["output"])
                     call["result_seq"] = seq
+                    call["accepted_s"] = time.monotonic() - start
                     await reject(ws, call["id"])
                     call["duplicate_rejected"] = True
             await unit(ws, seq, pcm, entry, start, responses, report)
@@ -139,7 +159,32 @@ async def session(args, report, request, reset, stale):
                       "elapsed", round(time.monotonic() - start, 2), flush=True)
 
 
-def score(report, seconds, reset):
+def check_crossing(report, cells):
+    rows = report["units"]
+    call, = report["calls"]
+    result = call["result_seq"]
+    over = next((i for i, n in enumerate(cells, 1) if n > HIGH), None)
+    drop = next((i for i, (a, b) in enumerate(zip(cells, cells[1:]), 2) if b < a), None)
+    evidence = dict(high=HIGH, low=LOW, call_seq=call["seq"], first_over_seq=over,
+                    result_seq=result, first_drop_seq=drop)
+    report["summary"]["crossing"] = evidence
+    if not over or not call["seq"] < over < result:
+        raise ValueError("the threshold was not crossed with a pending call")
+    if len(cells) != LEAD + 24 or result >= len(cells):
+        raise ValueError("incomplete crossing or release")
+    evidence.update(before=cells[result - 2], after=cells[result - 1])
+    if drop != result or cells[result - 1] > LOW:
+        raise ValueError("expected first visible trim to low watermark on the result unit")
+    before, during, after = rows[result - 2:result + 1]
+    if not before["processed_s"] <= call["accepted_s"] <= during["processed_s"]:
+        raise ValueError("result acknowledgement outside the intended unit")
+    for row in (before, during):
+        if not row["listen"] or row.get("reply"):
+            raise ValueError("output while waiting for the first trim")
+    replay.check(after["processed"], text_accepted=True, listen_only=False)
+
+
+def score(report, seconds, reset, crossing=False):
     rows = report["units"]
     cells = [row["processed"]["context_tokens"] for row in rows]
     report["summary"] = dict(processed=len(rows), first=cells[0] if cells else None,
@@ -147,8 +192,9 @@ def score(report, seconds, reset):
                              drops=sum(b < a for a, b in zip(cells, cells[1:])),
                              images=sum("image_sha256" in row for row in rows),
                              elapsed_s=rows[-1]["processed_s"] if rows else 0)
-    expected = [("Paris", 0)]
-    if not reset and len(rows) > seconds + 24:
+    trim = crossing and not reset
+    expected = [("Paris", LEAD if trim else 0)]
+    if not reset and not trim and len(rows) > seconds + 24:
         expected.append(("Oslo", seconds + 24))
     answers = []
     for city, start in expected:
@@ -159,7 +205,7 @@ def score(report, seconds, reset):
         replay.check(call, name="get_weather", arguments={"city": city},
                      duplicate_rejected=True, result_seq=call["seq"] + 8)
         text = "".join(u.get("reply", {}).get("text", "") for u in rows[call["result_seq"] - 1:start + 24])
-        forecast = "snow" if city == "Paris" else "rain"
+        forecast = "rain" if trim or city == "Oslo" else "snow"
         match = re.search(rf"\b{forecast}(?:ing|y|fall)?\b", text, re.I)
         answers.append(dict(city=city, expected=forecast, forecast=bool(match)))
     report["summary"]["answers"] = answers
@@ -167,12 +213,22 @@ def score(report, seconds, reset):
     if any(v in text for v in ("<think", "<tool", "<function", "get_weather", "ZXR948",
                                "{", "}", *(c["id"] for c in report["calls"]))):
         raise ValueError("private marker in answer")
+    if crossing:
+        if len(report["calls"]) != 1:
+            raise ValueError("expected just one call")
+        if trim:
+            check_crossing(report, cells)
+        contrary = "snow" if trim else "rain"
+        if not answers[0]["forecast"] or re.search(rf"\b{contrary}(?:ing|y|fall)?\b", text, re.I):
+            raise ValueError("missing or conflicting forecast after result")
 
 
 async def run(args):
     request = socket_tools.fixture(args.fc_wav, replay.SECOND)
-    result = dict(seconds=args.seconds, mode=args.mode, paced=not args.fast,
+    result = dict(seconds=LEAD if args.crossing else args.seconds, mode=args.mode, paced=not args.fast,
                   walk=bool(args.fixtures), expect_full=args.expect_full)
+    if args.crossing:
+        result["crossing"] = True
     failures = []
     stale = "unknown"
     with args.out.open("x") as output:
@@ -185,7 +241,7 @@ async def run(args):
             if report["calls"]:
                 stale = report["calls"][-1]["id"]
             try:
-                score(report, args.seconds, name == "reset")
+                score(report, args.seconds, name == "reset", args.crossing)
                 if name == "long" and args.expect_full:
                     if "context_full" not in report.get("failure", ""):
                         raise ValueError("expected explicit context_full")
@@ -208,12 +264,18 @@ if __name__ == "__main__":
     parser.add_argument("--url", default="ws://127.0.0.1:19067/v1/realtime")
     parser.add_argument("--fc-wav", type=Path, required=True, help="frames/request.wav")
     parser.add_argument("--fixtures", type=Path, help="mixed.py --long fixture root")
-    parser.add_argument("--seconds", type=int, default=900)
+    parser.add_argument("--seconds", type=int, help="quiet interval (default 900)")
+    parser.add_argument("--crossing", action="store_true",
+                        help=f"short delayed result across a trim (server high {HIGH}, low {LOW})")
     parser.add_argument("--fast", action="store_true", help="unpaced whole units")
     parser.add_argument("--expect-full", action="store_true", help="require an explicit context_full error")
     parser.add_argument("--mode", choices=["audio", "text"], default="text")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.crossing and (args.seconds is not None or args.fixtures or args.expect_full):
+        parser.error("--crossing uses a fixed short fixture and requires a working window")
+    if args.seconds is None:
+        args.seconds = 900
     url = urlsplit(args.url)
     if (url.scheme != "ws" or url.hostname != "127.0.0.1" or not url.port or url.port == 8731
             or url.path != "/v1/realtime" or args.seconds < 1):

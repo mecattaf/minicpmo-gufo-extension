@@ -54,12 +54,19 @@ def compare(prior, early, device):
     return reports
 
 
-def snapshots(log, mode):
-    profile = re.findall(r"reply snapshot device=(\d+) bytes=(\d+) host=(\d+) ms=([\d.]+)", log.read_text())
+def snapshots(log, mode, sessions):
+    # The server may continue with separate cancellation or client tests.
+    # Only use the leading, complete sessions of this ordered speaking suite.
+    blocks = log.read_text().split("omni_duplex_session_end: session destroyed")
+    runs = [block for block in blocks[:-1] if "reply snapshot device=" in block][:sessions]
+    if len(runs) != sessions:
+        raise ValueError(f"{log} expected {sessions} complete speaking sessions")
+    counts = [block.count("reply snapshot device=") for block in runs]
+    profile = re.findall(r"reply snapshot device=(\d+) bytes=(\d+) host=(\d+) ms=([\d.]+)", "\n".join(runs))
     if not profile or any(int(d) != mode for d, *_ in profile):
         raise ValueError(f"{log} missing marker or fallback")
     times = [float(ms) for _, _, _, ms in profile]
-    return dict(count=len(times), median_ms=round(median(times), 3),
+    return dict(count=len(times), per_session=counts, median_ms=round(median(times), 3),
                 elapsed_ms=times, max_host_bytes=max(int(b) for _, _, b, _ in profile))
 
 
@@ -74,9 +81,11 @@ if __name__ == "__main__":
     pairs = compare(args.prior, args.early, args.device)
     result = dict(order=["wait", "stream"] + (["device"] if args.device else []), pairs=pairs)
     if args.host_log:
-        result["host"] = snapshots(args.host_log, 0)
+        result["host"] = snapshots(args.host_log, 0, len(pairs))
     if args.device_log:
-        result["device"] = snapshots(args.device_log, 1)
+        result["device"] = snapshots(args.device_log, 1, len(pairs))
+    if args.host_log and args.device_log and result["host"]["per_session"] != result["device"]["per_session"]:
+        raise ValueError("unmatched checkpoint counts")
     print(json.dumps(result, indent=2))
     if any(row["mismatch"] for row in pairs):
         raise SystemExit("output changed, review before enabling")

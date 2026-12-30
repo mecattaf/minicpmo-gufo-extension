@@ -63,7 +63,11 @@ def render(args):
         if expected and hashlib.sha256(samples).hexdigest() != expected:
             raise ValueError(f"{role} samples differ from this timeline")
     reserve = getattr(args, "buffer_ms", None)
-    speech = immediate(chunks, output) if reserve is None else buffered(chunks, output, reserve)
+    if getattr(args, "adaptive_buffer", False):
+        from playout import replay
+        _, speech = replay(timing, output, adaptive=True)
+    else:
+        speech = immediate(chunks, output) if reserve is None else buffered(chunks, output, reserve)
     length = max(len(caller), len(speech))
     caller.extend(array("h", [0]) * (length - len(caller)))
     speech.extend(array("h", [0]) * (length - len(speech)))
@@ -82,7 +86,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("caller", "reply", "timeline", "output"):
         p.add_argument("--" + name, required=True)
-    p.add_argument("--buffer-ms", type=int, help="simulate the 20 ms client with this reserve (0 to 500 ms)")
+    reserve = p.add_mutually_exclusive_group()
+    reserve.add_argument("--buffer-ms", type=int, help="simulate the 20 ms client with this reserve (0 to 500 ms)")
+    reserve.add_argument("--adaptive-buffer", action="store_true", help="use talk.py with paced socket_replay unit receipts")
     args = p.parse_args()
     if args.buffer_ms is not None and not 0 <= args.buffer_ms <= 500:
         p.error("--buffer-ms must be 0 to 500")

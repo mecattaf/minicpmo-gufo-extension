@@ -27,6 +27,7 @@ class Loopback:
         self.transcript = StringIO()
         self.start = time.monotonic()
         self.report = dict(input_sha256=digest(source), processed=0, suppressed_samples=0,
+                           adaptive_buffer=audio.reserve is not None, reserves=[],
                            attenuated_frames=0, restored_frames=0, max_lag_ms=0)
 
     async def readexactly(self, size):
@@ -100,9 +101,18 @@ class Loopback:
                 if seq == 7:
                     check(event, interrupt=True)
                     r["cut_to_processed_ms"] = 1000 * (time.monotonic() - self.start - r["cut_s"])
-            if kind == "response.output_audio.delta" and self.audio.interrupt_at is not None:
-                r["suppressed_samples"] += len(base64.b64decode(event["delta"])) // 2
+            if kind == "response.output_audio.delta":
+                pcm_bytes = len(base64.b64decode(event["delta"]))
+                if self.audio.interrupt_at is not None:
+                    r["suppressed_samples"] += pcm_bytes // 2
+                before = len(self.audio.pending)
             yield message
+            if kind == "response.output_audio.delta" and self.audio.interrupt_at is None:
+                # The real receiver appends synchronously before requesting
+                # the next event. Count only padding that reached the queue.
+                extra = len(self.audio.pending) - before - pcm_bytes
+                if extra:
+                    r["reserves"].append(dict(seq=r["processed"], ms=extra / 48))
         raise ValueError("socket closed before drain")
 
     async def exercise(self, ws):
@@ -148,7 +158,7 @@ async def run(args):
         check(session["duplex"], annotations=True, unit_samples=talk.RATE)
         await send(ws, dict(type="session.update", session={"instructions": policy}))
         check(await receive(ws), type="session.updated")
-        io = Loopback(source, talk.Conversation())
+        io = Loopback(source, talk.Conversation(adaptive_buffer=args.adaptive_buffer))
         io.report.update(model=session["model"], completed=False)
         try:
             await asyncio.wait_for(io.exercise(ws), 90)
@@ -167,4 +177,5 @@ if __name__ == "__main__":
     parser.add_argument("--url", default="ws://127.0.0.1:19067/v1/realtime")
     parser.add_argument("--fixtures", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--adaptive-buffer", action="store_true", help="use talk.py adaptive playout")
     asyncio.run(run(parser.parse_args()))

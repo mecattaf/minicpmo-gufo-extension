@@ -309,8 +309,10 @@ python3 bench/turns.py --fixtures "$fixtures" --output "$fixtures/q4-default"
 # After running both configurations
 python3 bench/compare_turns.py "$fixtures/q4-default" "$fixtures/q8-default"
 python3 bench/head.py bench/results/head.json
-python3 -m unittest discover -s bench
 ```
+
+Run the [offline Python tests](socket_README.md#offline-tests) separately
+to include the mixed-input, image and tool checks.
 
 To check a mid-speech hold, start the default voice server and run
 the following with no other active client. The second command

@@ -1,6 +1,14 @@
 --- a/tools/omni/omni.cpp
 +++ b/tools/omni/omni.cpp
-@@ -6150,8 +6150,8 @@
+@@ -1378,6 +1378,7 @@
+     w.next_p0 = n_past1;
+ }
+ static std::string o5_window_tokens_text(omni_context * c, const std::vector<llama_token> & toks) {
++    if (c->duplex_unit_cb) return {};  // Do not render conversation history for live diagnostics.
+     std::string s;
+     for (llama_token t : toks) s += common_token_to_piece(c->ctx_llama, t, false);
+     std::string out;
+@@ -6150,8 +6151,8 @@
      if (len >= (int) sizeof(line)) len = (int) sizeof(line) - 1;
      static std::mutex print_mtx;
      std::lock_guard<std::mutex> lk(print_mtx);

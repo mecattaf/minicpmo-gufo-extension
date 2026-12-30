@@ -20,6 +20,9 @@ Both voices are synthetic. Playback assumes no extra device buffering.
 These first captures include underruns. [Compare the answer with the raw
 model audio](bench/CONVERSATION.md#does-the-wav-repeat-part-of-france).
 
+See [the mixed-input results](bench/DUPLEX.md) for what both decoders
+heard, saw and remembered during the same conversation.
+
 ## Choose weights
 
 Pick **Q4_K_M** or **Q8_0** explicitly with `--model`. Both expose the
@@ -56,14 +59,16 @@ nix build --accept-flake-config
 export PATH="$PWD/result/bin:$PATH"
 ```
 
-[Prepare the weights and reference voice](models/README.md). Keep the
-official filenames. Point `--model` at a single GGUF when both are installed.
+[Prepare the weights and reference voice](models/README.md), then return
+to the extension root. Set `weights` to the same directory you used for
+the download. Keep the official filenames. Point `--model` at a single
+GGUF when both are installed.
 The speech stack uses eight shared components. Both downloads together
 with the optional vision component use 57.34 GiB. Choose a reference voice
 you have permission to use.
 
 ```bash
-weights=/tmp/mcpmo-work/models
+weights="$HOME/models/MiniCPM-o-5_5-gguf"
 model="$weights/MiniCPM-o-5_5-Q4_K_M.gguf"
 voice="$weights/assets/ref_audio_en_16k.wav"
 ```

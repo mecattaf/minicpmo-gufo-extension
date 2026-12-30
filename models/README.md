@@ -11,11 +11,12 @@ standalone manifest here also pins the optional 1.03 GiB vision encoder for
 testing with images. Both use the same release and speech weights.
 
 Run from this directory in Bash with the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli#hf-download).
-Choose a model directory outside the checkout. The manifests contain the pinned
-repositories' LFS SHA-256 digests.
+Choose a persistent directory outside the checkout with enough free space.
+The example downloads the optional vision encoder along with the speech
+components. The manifests contain the pinned repositories' LFS SHA-256 digests.
 
 ```bash
-dest=/tmp/mcpmo-work/models
+dest="$HOME/models/MiniCPM-o-5_5-gguf"
 quant=Q4_K_M
 model="MiniCPM-o-5_5-$quant.gguf"
 mapfile -t shared < <(awk 'index($2, "/") {print $2}' weights.sha256)
@@ -42,3 +43,6 @@ hf download openbmb/MiniCPM-o-5_5 assets/ref_audio_en.wav assets/user_audio.wav 
 ffmpeg -v error -nostdin -n -i "$dest/assets/ref_audio_en.wav" \
   -ar 16000 -ac 1 -c:a pcm_s16le "$dest/assets/ref_audio_en_16k.wav"
 ```
+
+Return to the extension root with `cd ..` and use the same path for
+`weights` in the [launch examples](../README.md#install).

@@ -5,6 +5,18 @@ context, instructions and vision options. Use `--minicpmo-vision` for
 pictures. Use only synthetic inputs. JSON traces include assistant text
 and structured calls. Optional WAVs contain concatenated assistant PCM.
 
+## Offline tests
+
+From the extension root, use Python 3.11+ and Pillow 10.1 or later.
+These checks use synthetic data and fake devices. They need no model
+or running server. The first command includes both `test_*.py` and
+`socket_test.py`. The second covers the separate tool tests.
+
+```sh
+python3 -m unittest discover -s bench -p '*test*.py'
+python3 -m unittest discover -s bench/fc
+```
+
 ## Run
 
 From the extension root, use Python 3.11+ with websockets 16 or 17.
@@ -18,7 +30,6 @@ and `--minicpmo-vision`. Leave the slice limit and sampling options at
 their defaults. Set the instructions once per session on the client.
 
 ```sh
-python3 -m unittest discover -s bench -p 'socket_test*.py'
 python3 bench/socket_replay.py --fast --out smoke --cases legacy reject probe
 
 python3 bench/mixed.py /tmp/mixed-input
@@ -76,13 +87,17 @@ cases below use a separate instruction.
 
 ## Delayed mock result
 
-Use [the function calling fixture](fc/README.md) to create
-`frames/request.wav`. Run with the same system prompt as
+Generate [the synthetic weather request](fc/fixtures.sh) in a new
+directory using eSpeak NG and FFmpeg. The socket replay needs no native
+probe build. Run with the same system prompt as
 [the native probe](fc/probe.cpp). Choose either the server's system
 instruction or the client instruction below to avoid duplicating it.
 
 ```sh
-python3 bench/socket_replay.py --out calls --wav --fc-wav frames/request.wav \
+fixture_script="$PWD/bench/fc/fixtures.sh"
+fc_dir=$(mktemp -d)
+(cd "$fc_dir" && bash "$fixture_script")
+python3 bench/socket_replay.py --out calls --wav --fc-wav "$fc_dir/frames/request.wav" \
   --cases tool-control tool-correct \
   --instructions 'You are a concise English voice assistant. Use get_weather once for a weather request. Answer other questions while waiting. Follow the latest user correction. Never read tool markup or internal fields aloud. Speak in this voice.
 '
@@ -104,6 +119,8 @@ The benchmark supplies 20 ms frames in memory. It never opens a device.
 ```sh
 python3 bench/socket_talk.py --fixtures /tmp/mixed-input --out live \
   --url ws://127.0.0.1:19067/v1/realtime
+python3 bench/socket_talk.py --fixtures /tmp/mixed-input --out live-adaptive \
+  --url ws://127.0.0.1:19067/v1/realtime --adaptive-buffer
 ```
 
 The caller requests a count. The client ducks the first active reply
@@ -112,7 +129,8 @@ the microphone including the spoken code word. At 11 s it leaves quiet
 mode and uses `/say What was the code word?` in place of the recorded
 question. The test checks the actual sample gain, local queue flush,
 silence until release, timed server receipts and resumed playback.
-`controls.json` reports queued and suppressed samples separately and
+`controls.json` lists actual reserve insertions by unit, reports queued
+and suppressed samples separately and records
 whether the public reply mentions lobster. `played.wav` contains the
 frames written to the simulated speaker, including silence. A real device
 can have additional buffering after these writes.
@@ -182,4 +200,62 @@ python3 bench/render.py --caller caller.wav --reply speech/correction.wav \
   --timeline speech/correction.json --output correction.wav
 python3 bench/render.py --caller caller.wav --reply speech/correction.wav \
   --timeline speech/correction.json --buffer-ms 150 --output buffered.wav
+python3 bench/render.py --caller caller.wav --reply speech/correction.wav \
+  --timeline speech/correction.json --adaptive-buffer --output adaptive.wav
 ```
+
+## Compare playback policies
+
+[playout.py](playout.py) feeds the same captured PCM and arrival times
+through [the example client](../examples/talk.py) on a 20 ms clock.
+It verifies each recording's hash and checks both fixed policies against
+the renderer sample by sample. To summarize the included measurements
+or run a new comparison on one quant's paced captures, run
+
+```sh
+python3 bench/playout.py --report bench/results/playout.jsonl
+python3 bench/playout.py --report bench/results/playout-probes.jsonl
+python3 bench/playout.py --traces speech/*.json count/*.json calls/*.json --save measured.jsonl
+```
+
+The [28 recordings](results/playout.jsonl) cover 14 cases per quant on
+the [live builds](DUPLEX.md). Each policy saw 50 spoken turns. Added
+delay measures the first active sample of each turn against the same
+turn on the zero-reserve clock. Later turns exclude the first turn of
+each connection, leaving 22. Gaps count only empty queues inside a
+turn, excluding forced quiet. Times are milliseconds.
+
+| Policy | Mean added delay | Median added delay | Later median | Gaps | Total gap | Longest gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Zero | 0 | 0 | 0 | 9 | 540 | 180 |
+| Fixed 150 | 147.6 | 150 | 150 | 2 | 400 | 220 |
+| Adaptive | 104.4 | 150 | 40 | 1 | 30 | 30 |
+
+Both reserves eliminated Q4's three gaps. Q8's remaining adaptive gap
+was in `left-square`. Refilling an empty queue mid-answer can delay PCM
+that is already late. In Q8 `hold`, unit 14, the zero-reserve gap was
+100 ms and the fixed policy stretched it to 220 ms. Adaptive playback
+kept that join continuous. The [two earlier arithmetic probes](results/playout-probes.jsonl)
+had no gaps under any policy. Both reserves added 150 ms there.
+
+The adaptive player uses only the current receipt and earlier packet
+timings. On a new turn or a return from forced listening, it can prefill
+an empty queue once. The first eligible packet gets 150 ms with no
+history. Otherwise it takes the largest of the previous four PCM arrival
+lags, subtracts the current lag, adds one tick and clamps the result to
+40–150 ms. Lag uses the next playback tick relative to the receipt's
+`sample_end`. Only the first nonempty PCM packet per unit is considered.
+An all-zero packet, an active hold, an already populated queue or a
+single final packet gets no extra silence. No waveform is trimmed.
+
+These simulated queue gaps cannot establish what a listener heard or
+measure device latency. Queue timing is sensitive to scheduling.
+The same recordings informed the policy. Q4 `correction` ended with a
+turn still open, so the data covers only delivered samples. No policy
+flushes audio on a scripted interruption in this comparison. Use
+`socket_talk.py` above to exercise the local flush.
+
+The saved rows identify the input and output PCM by hash. Each policy
+stores the sample index of first activity per turn and each gap as
+`[one-based input unit, empty samples]` at 24 kHz. Replaying a policy
+requires the original timed JSON and WAV together.

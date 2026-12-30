@@ -54,11 +54,31 @@ them. The transcript shows generated text, which can run ahead of
 playback. A network failure ends the session. A hold does not persist
 across a disconnect.
 
-`--buffer-ms` accepts 0 to 500. It inserts that much silence when
-new audio reaches an empty output queue. Zero is the default. Start at
-150 if you hear gaps, then reduce it if onset feels slow. It costs
-latency, including after natural gaps, and cannot fix large stalls.
-The client aborts if queued audio exceeds five seconds.
+### Playback timing
+
+The default plays on the next 20 ms tick. For a fixed reserve,
+`--buffer-ms` accepts 0 to 500 and inserts that much silence whenever
+new audio reaches an empty queue, including halfway through a reply.
+
+If you hear gaps, try the optional adaptive player on a server with
+timed unit receipts.
+
+```bash
+python3 examples/talk.py --adaptive-buffer
+```
+
+It reserves up to 150 ms at the start of speech, then plays late
+continuations immediately. A single final packet plays without extra
+delay. The first longer turn can take 150 ms longer to start. Later
+turns use the most recent PCM delivery times. `x` still clears the
+queue immediately, including any reserve. The client never adjusts
+microphone timing or playback speed to compensate for a gap.
+
+Choose either `--adaptive-buffer` or `--buffer-ms`. Adaptive playback
+requires audio output. Neither setting can hide a long stall. See the
+[paired replay results](bench/socket_README.md#compare-playback-policies)
+for the observed cost and limits. The client aborts if queued audio
+exceeds five seconds.
 
 On servers with timed input controls, the client also tracks the last
 processed `sample_end`. After five seconds of unacknowledged microphone

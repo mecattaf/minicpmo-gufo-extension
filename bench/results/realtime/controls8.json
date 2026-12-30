@@ -1,0 +1,20 @@
+{
+  "input_sha256": "45d97f3d4b3026aa8e39ed2df2058895c598e2e1c50f7922b0a5ae859de45e1b",
+  "processed": 21,
+  "suppressed_samples": 24000,
+  "attenuated_frames": 7,
+  "restored_frames": 39,
+  "max_lag_ms": 1.9031809642910957,
+  "model": "minicpm-o-5.5-q8-0",
+  "completed": true,
+  "duck_frame": 242,
+  "restore_frame": 257,
+  "queued_before_cut": 12480,
+  "cut_s": 6.0206777539569885,
+  "before": " One, two, three, four, five,",
+  "cut_to_processed_ms": 1080.2566818892956,
+  "after": " The code word was lobster.",
+  "output_sha256": "8fbb5da52d67bffecb947de3a74caf365676fcfd49a4c4690f9340478cce29b1",
+  "lobster": true,
+  "new_sound_s": 12.928583333333334
+}

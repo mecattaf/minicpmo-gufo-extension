@@ -56,9 +56,12 @@ struct Model::Impl {
         if (config.speak_threshold && !(*config.speak_threshold > 0 && *config.speak_threshold < 1)) {
             throw std::invalid_argument("speak threshold must be strictly between 0 and 1");
         }
-        // Match libomni's live-session policy. Never dump a live microphone to disk.
-        for (const char *key : {"OMNI_DUPLEX_TRACE_DIR", "OMNI_T2W_DUMP_DIR",
-                                "TTS_SAVE_HIDDEN_STATES_DIR", "OMNI_TRACE_FILE"}) {
+        // Some native dumps are enabled even by an empty environment string.
+        if (std::getenv("TTS_SAVE_HIDDEN_STATES_DIR"))
+            throw std::runtime_error("Unset TTS_SAVE_HIDDEN_STATES_DIR for live duplex");
+        if (config.vision && std::getenv("Omni_DEBUG_GRAPH") && std::getenv("OMNI_VISION_DUMP_DIR"))
+            throw std::runtime_error("Unset OMNI_VISION_DUMP_DIR for live vision");
+        for (const char *key : {"OMNI_DUPLEX_TRACE_DIR", "OMNI_T2W_DUMP_DIR", "OMNI_TRACE_FILE"}) {
             if (const char *val = std::getenv(key); val && *val) {
                 throw std::runtime_error(std::string("Disable ") + key + " for live duplex");
             }

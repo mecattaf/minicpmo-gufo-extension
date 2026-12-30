@@ -60,39 +60,29 @@ For an example separating delivery and queued audio, see the
 | Owner | What it can do | What to watch for |
 | --- | --- | --- |
 | Player | Hold now, reduce volume temporarily, or discard unplayed samples. Track one playback clock across response IDs and the heard sample count per item. | A real sound device has its own queue. A dropped chunk can leave the model believing the user heard words they missed. |
-| Gufo host | Deliver speech-onset hints and track queue times independently of turn control. Expose which providers support continuous input, cancellation and truncation. | Proposed for continuous input. Existing turn detection can filter silence and commit turns. That would change the model's input clock. |
-| Extension | Use smaller wire packets, tune startup listening, expose instructions, optimize compute, report native turn boundaries. | A 20 ms packet still goes into a one-second unit. One Gufo response can be just part of an utterance. |
-| Native engine | Generate listening or speaking tokens, close the turn, flush speech codes. A per-frame listen-only override exists internally. | An override is not an end-of-turn decision. An active turn can resume. Shortening the native step would require a separately validated model path. |
+| Gufo host | Keep microphone packets and timed annotations in order. Report each processed unit and route cancellation to an active response. | The continuous interface leaves turn decisions to the provider. Filtering out silence would change the model's input clock. |
+| Extension | Tune startup listening, accept instructions, optimize compute and report native turn boundaries. | A 20 ms packet still goes into a one-second unit. One Gufo response can be just part of an utterance. |
+| Native engine | Generate listening or speaking tokens, close a turn and flush speech codes. | An active turn can resume after quiet observation. Request an explicit interruption to discard pending speech. |
 | Model | Decide how to treat “uh-huh”, “wait”, “stop” or a correction, and how to resume. | Instructions helped both quants wait. Q4 repeated a number on resumption. A spoken request gives no exact playback guarantee. |
 
-### Why a quick cut can be misleading
+### What changed after these measurements
 
-In a separate Gufo LFM3 Audio 2B Q8 control, the count finished
-generating at 7.224 s. The player still had audio scheduled to
-17.753 s. The interruption began at 8.013 s and the VAD event arrived
-at 8.102 s. The client stopped playback then, **89 ms** after onset.
-The server acknowledged truncation at 8.157 s. The new answer started
-1.111 s after the correction ended. On “uh-huh”, the same policy cut
-the count after 102 ms and the assistant asked for repetition. Both
-MiniCPM defaults kept counting. These are individual examples. The
-89 ms combines this player's behavior with the detector on this input.
-It is not a MiniCPM measurement or a promised latency.
+The original timing build waited in `AppendAudio` for the whole native
+step, including speech synthesis. Cancellation could interrupt delivery
+during `Respond` and could attempt whole-reply rollback even after an
+earlier unit had been delivered. The example offered a local hold.
 
-### What the original timing build permitted
+With the [current controls](../CONTROLS.md), `x` then Enter flushes the
+client's queued audio, keeps the microphone running and requests a quiet
+interrupt unit. The [provider](../src/minicpmo_realtime.cpp) can deliver
+text first and finish receiving PCM in `Respond`. Whole-reply rollback on
+cancellation is limited to previously undelivered speech in ordinary
+audio sessions. It is disabled for tool and text sessions. Neither a
+cancellation nor an interrupt can recall audio submitted to a device.
+See [the wire protocol](../REALTIME.md#interruption-and-playback).
 
-These measurements predate [the newer controls](../CONTROLS.md). Today
-`x` flushes local playback and marks a quiet interrupt unit while the
-microphone continues. In speech mode the provider can publish text first,
-then drain PCM during Respond. A whole-reply cut on cancellation is
-limited to previously unplayed speech in ordinary audio sessions. It is
-disabled for tool and text sessions.
+### Native constraints
 
-- The [Gufo 0.45 patch](../packaging/gufo-0.45-duplex.patch) lets a
-  provider consume continuous appends without manual commits or turn
-  detection. [The provider](../src/minicpmo_realtime.cpp) waits for
-  [the whole native step](../native/duplex.cpp) in AppendAudio. A
-  cancellation during Respond can interrupt delivery. It cannot
-  preempt that synchronous step or silence a speaker buffer.
 - The [audio encoder](https://github.com/OpenBMB/llama.cpp-omni/blob/de250a94fbeb31711891e702b12963002bf676a7/tools/omni/audition.cpp#L2282-L2333)
   needs a full continuing step. The [O5 turn loop](https://github.com/OpenBMB/llama.cpp-omni/blob/de250a94fbeb31711891e702b12963002bf676a7/tools/omni/omni.cpp#L13858-L13952)
   keeps an unfinished speaking turn in speech until its end token under
@@ -103,20 +93,14 @@ disabled for tool and text sessions.
   restores a whole reply snapshot. It can erase later microphone input
   too. Use it only between steps for a wholly undelivered reply with a
   plan for preserving intervening input. The provider rejects partial
-  truncation. The original cancellation path could attempt whole-reply
-  rollback after an earlier unit was delivered. Avoid using cancellation
-  as a general interruption gesture. The original example used a local hold.
-- LFM3's [TruncateReply](https://github.com/gufo-org/lfm3-gufo-extension/blob/main/audio/realtime.cpp#L373)
-  can keep the played prefix at audio frame granularity and retain a later
-  user turn. That capability belongs to the provider.
+  truncation.
 
 ## What to build for the next model
 
 1. **Keep microphone capture independent of playback.** Record microphone
    onset, detection receipt, model step boundaries, generated samples,
    actual device playback and queue depth on one clock. Preserve silence.
-   Use bounded queues. The five-second limit in the MiniCPM example
-   would be too small for the burst of LFM3 audio above.
+   The MiniCPM example caps the playback queue at five seconds.
 2. **Try reversible attenuation first.** On likely caller speech, lower
    speaker volume and keep recording. Restore it on a brief acknowledgment
    or noise. A confirmed interruption can suppress stale audio only when

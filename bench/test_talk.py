@@ -11,8 +11,9 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
-from talk import Audio, Conversation, FRAME, RATE, SILENCE, pump, receive, run
+from talk import Audio, Conversation, FRAME, RATE, SILENCE, options, pump, receive, run
 from render import buffered, immediate
+from playout import replay, summary
 from array import array
 
 
@@ -162,6 +163,117 @@ class TestControls(unittest.TestCase):
             audio.append(bytes(6 * 48000))
 
 
+class AdaptivePlayback(unittest.TestCase):
+    tone = bytes([7]) * FRAME
+
+    def setUp(self):
+        self.audio = Conversation(adaptive_buffer=True)
+
+    def unit(self, turn, lag=500, **fields):
+        start = self.audio.processed_end
+        self.audio.position = start + RATE + lag * 24 - FRAME // 2
+        event = dict(sample_start=start, sample_end=start+RATE, turn_id=turn,
+                     turn_end=False, decision="speak")
+        self.audio.processed(event | fields)
+
+    def expect(self, ms, pcm=None):
+        pcm = self.tone if pcm is None else pcm
+        self.audio.append(pcm)
+        self.assertEqual(self.audio.pending, bytes(ms * 48) + pcm)
+        self.audio.pending.clear()  # Deliberately drain between packets.
+
+    def test_only_first_delta_can_prefill_and_each_unit_contributes_once(self):
+        self.unit(1)
+        self.expect(0, b"")
+        self.expect(150)
+        self.expect(0)
+        self.unit(1, 560)
+        self.expect(0)  # Starving mid-turn never adds another reserve.
+        self.unit(2, 480)
+        self.expect(100)
+        self.unit(3, 820)
+        self.expect(40)
+        self.unit(4, 200)
+        self.expect(150)
+        self.assertEqual(self.audio.reserve.recent, [24*x for x in (560, 480, 820, 200)])
+
+    def test_silence_gates_and_final_samples_never_need_padding(self):
+        self.unit(0, decision="listen")
+        self.unit(0, decision="listen")
+        self.unit(1)
+        self.expect(0, SILENCE)
+        self.assertEqual(self.audio.reserve.recent, [])
+        self.unit(2, turn_end=True)
+        self.expect(0, b"\x00\x40")
+        self.unit(3, decision="listen", listen_only=True)
+        self.assertFalse(self.audio.pending)
+        self.unit(3)
+        self.expect(40)
+        self.unit(3, decision="listen", listen_only=True)
+        self.unit(3)
+        self.expect(40)  # Same turn resumed after forced listening.
+
+    def test_pause_queue_and_interrupt(self):
+        self.audio.command("")
+        self.unit(1)
+        self.audio.append(self.tone)
+        self.assertEqual(self.audio.tick(self.tone), (None, SILENCE))
+        self.audio.command("")
+        self.assertEqual(self.audio.tick(self.tone), (self.tone, self.tone))
+        self.unit(2)
+        self.audio.append(self.tone)
+        self.unit(3)
+        self.audio.append(self.tone)
+        self.assertEqual(self.audio.pending, bytes(150*48) + self.tone*2)
+        self.audio.command("x")
+        self.assertFalse(self.audio.pending)
+        self.assertEqual(self.audio.tick(self.tone), (self.tone, SILENCE))
+        with redirect_stderr(StringIO()):
+            self.unit(3, decision="listen", interrupt=True, listen_only=True)
+        self.assertIsNone(self.audio.interrupt_at)
+        self.unit(4, turn_end=True)
+        self.expect(0)
+
+    def test_opt_in_and_explicit_fixed_reserve(self):
+        self.assertFalse(options([]).adaptive_buffer)
+        self.assertTrue(options(["--adaptive-buffer"]).adaptive_buffer)
+        for conflict in (["--buffer-ms", "0"], ["--text-output"]):
+            with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                options(["--adaptive-buffer"] + conflict)
+        with self.assertRaises(RuntimeError):
+            Conversation(adaptive_buffer=True, annotations=False)
+        self.audio = Conversation(buffer_ms=150)
+        self.unit(1)
+        self.expect(150)
+        self.unit(1, turn_end=True)
+        self.expect(150)
+
+    def test_paced_replay_preserves_final_sample_and_does_not_refill(self):
+        trace = dict(completed=True, paced=True, mode="audio", units=[], chunks=[])
+        for seq, turn, stamp, n in [(1, 1, 1.4, RATE), (2, 1, 2.58, 40),
+                                     (3, 0, 3.1, 0), (4, 2, 4.12, 1)]:
+            event = dict(sample_start=(seq-1)*RATE, sample_end=seq*RATE, turn_id=turn,
+                         listen_only=not turn, turn_end=seq in (2, 4),
+                         decision="speak" if turn else "listen")
+            trace["units"].append(dict(seq=seq, processed=event, processed_s=seq+.05))
+            if n:
+                trace["chunks"].append(dict(seq=seq, arrival_s=stamp, samples=n))
+        samples = array("h", [1234] * RATE + [2345] * 40 + [3072])
+        row = {}
+        for name, config in (("zero", {}), ("fixed150", dict(fixed=150)), ("adaptive", dict(adaptive=True))):
+            row[name], played = replay(trace, samples, **config)
+            self.assertEqual(array("h", filter(None, played)), samples)
+        self.assertEqual(summary([row], "zero")["total_gap_ms"], 180)
+        self.assertEqual(summary([row], "fixed150")["total_gap_ms"], 180)
+        adaptive = summary([row], "adaptive")
+        self.assertEqual(adaptive["total_gap_ms"], 30)
+        self.assertEqual(adaptive["mean_added_ms"], 75)
+        self.assertEqual(adaptive["later_median_added_ms"], 0)
+        trace["paced"] = False
+        with self.assertRaises(ValueError):
+            replay(trace, samples, adaptive=True)
+
+
 class LiveControls(unittest.IsolatedAsyncioTestCase):
     async def test_stalled_receipts_stop_before_sending_more_audio(self):
         audio = Conversation()
@@ -240,7 +352,7 @@ class LiveControls(unittest.IsolatedAsyncioTestCase):
         connection.__aenter__.return_value = ws
         client = SimpleNamespace(connect=lambda *a, **k: connection)
         mic = SimpleNamespace(stdout=asyncio.StreamReader(), returncode=0, wait=AsyncMock())
-        args = SimpleNamespace(url="ws://example.invalid", buffer_ms=0, duck_db=12, text_output=True)
+        args = options(["--url", "ws://example.invalid", "--text-output"])
         with (patch.dict(sys.modules, {"websockets.asyncio.client": client}),
               patch("talk.controls", lambda _: asyncio.sleep(10)),
               patch("asyncio.create_subprocess_exec", AsyncMock(return_value=mic)) as launch,

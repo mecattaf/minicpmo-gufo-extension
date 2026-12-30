@@ -69,6 +69,19 @@ The probe fails on protocol, correlation, fixture or PCM errors. Check the
 spoken words and their order separately. The text run keeps the same model
 and voice assets and sets the native function-calling audio flag to false.
 
+## Socket fixture
+
+The socket tests only need the synthesized request. From the extension
+root, use eSpeak NG, FFmpeg and Python 3.11+ to create a fresh fixture
+directory. Keep `fc_dir` for the following commands. Install websockets
+16 or 17 for the client.
+
+```bash
+fixture_script="$PWD/bench/fc/fixtures.sh"
+fc_dir=$(mktemp -d)
+(cd "$fc_dir" && bash "$fixture_script")
+```
+
 ## Long tool sessions and reconnect
 
 [endurance.py](endurance.py) uses a dedicated loopback Gufo test server.
@@ -77,8 +90,8 @@ Use `--context 32768` for the audio-only run. From the extension root, run
 
 ```bash
 python3 bench/fc/endurance.py --url ws://127.0.0.1:19067/v1/realtime \
-  --fc-wav /tmp/mcpmo-work/fc-proof/frames/request.wav \
-  --fast --out /tmp/long-tool.json
+  --fc-wav "$fc_dir/frames/request.wav" \
+  --fast --out "$fc_dir/long-tool.json"
 ```
 
 The script sends the spoken Paris request, 900 seconds of forced listening
@@ -106,16 +119,15 @@ error and a successful fresh session. Other failures remain failures.
 
 [quiet.py](quiet.py) uses the real Realtime transport and the same synthetic
 request. Start the vision-enabled server with the function-calling quiet
-patch and default startup instructions. Use the WAV from the standalone
-fixture generator and the red-ball camera fixture from [scenes.py](../scenes.py).
-Run from the extension root with websockets 16 and FFmpeg. Scene generation
-requires Pillow 10.1 or later.
+patch and default startup instructions. Use the [socket fixture](#socket-fixture)
+above and the red-ball camera fixture from [scenes.py](../scenes.py).
+Run from the extension root. Scene generation requires Pillow 10.1 or later.
 
 ```bash
-python3 bench/scenes.py /tmp/quiet-scenes
+python3 bench/scenes.py "$fc_dir/scenes"
 python3 bench/fc/quiet.py --url ws://127.0.0.1:19067/v1/realtime \
-  --fc-wav /tmp/mcpmo-work/fc-proof/frames/request.wav \
-  --camera /tmp/quiet-scenes/camera/0.png --mode text --out /tmp/quiet-text.json
+  --fc-wav "$fc_dir/frames/request.wav" \
+  --camera "$fc_dir/scenes/camera/0.png" --mode text --out "$fc_dir/quiet-text.json"
 ```
 
 Repeat with `--mode audio` and a new filename to check PCM. The default paces

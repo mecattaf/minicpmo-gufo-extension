@@ -127,10 +127,9 @@ public:
       annotation_.reset();
       auto& unit = *result;
       seq_ = unit.seq;
-      if (unit.speak && !speaking_) {
+      starts_reply_ = unit.speak && !speaking_;
+      if (starts_reply_)
         ++turn_;
-        audio_delivered_ = false;
-      }
       const auto turn_id = (speaking_ || unit.speak) ? turn_ : 0;
       speaking_ = turn_id && !unit.turn_ended;
       processed_ = Processed{
@@ -160,10 +159,9 @@ public:
     };
     const auto cancel = [&] {
       reply->cancelled = true;
-      // The native snapshot covers an entire reply. Rewinding an older
-      // unit would also erase intervening microphone input and tool state.
-      if (!audio_delivered_ && unit.speak && session_.tools.empty() &&
-          !session_.text_output) {
+      // Only the first SPEAK unit owns a fresh pre-reply snapshot.
+      // Later units can contain new input even before the first PCM.
+      if (starts_reply_ && session_.tools.empty() && !session_.text_output) {
         if (!engine_->cut_reply())
           failed_ = true;
         speaking_ = false;
@@ -194,7 +192,6 @@ public:
     if (!unit.pcm.empty()) {
       if (!callbacks.on_audio(unit.pcm))
         return cancel();
-      audio_delivered_ = true;
       reply->audio_samples = unit.pcm.size();
       reply->first_audio_ms = unit.total_ms;
     }
@@ -209,6 +206,7 @@ public:
   bool ClearAudio(std::string*) override {
     mic_.clear();
     annotation_.reset();
+    processed_.reset();
     return true;
   }
   bool CommitAudio(std::size_t*, std::string* error) override {
@@ -247,7 +245,7 @@ private:
   std::optional<Processed> processed_;
   std::int64_t seq_ = 0, turn_ = 0;
   const bool stream_text_ = !std::getenv("MCPMO_WAIT_FOR_PCM");
-  bool failed_ = false, speaking_ = false, audio_delivered_ = false;
+  bool failed_ = false, speaking_ = false, starts_reply_ = false;
 };
 
 // One native context at a time. Preload before the server reports ready.

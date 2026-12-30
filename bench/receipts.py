@@ -54,6 +54,12 @@ def record(path):
     for k in ("textless_samples", "observed_mid_reply", "interrupt_processed_ms", "old_sound_after_hold_ms"):
         if k in r and r[k] is not None:
             result[k] = round(r[k], 2) if isinstance(r[k], float) else r[k]
+    cancelled = [u["seq"] for u in rows if u.get("reply", {}).get("status") == "cancelled"]
+    if cancelled:
+        # Keep raw deltas available to check optimistic UI behavior, but
+        # identify them so they aren't concatenated into a spoken transcript.
+        result["cancelled_units"] = cancelled
+        result["cancelled_samples"] = sum(c["samples"] for c in chunks if c["seq"] in cancelled)
     if data["paced"]:
         finish = [row.get("reply", {}).get("done_s", row["processed_s"]) - row["seq"] for row in rows]
         result.update(end_lag_ms=ms(t*1000 for t in finish), last_lag_ms=round(finish[-1]*1000, 2),

@@ -48,10 +48,50 @@ class Audio:
         return SILENCE if self.muted else mic, output
 
 
+class AdaptiveReserve:
+    """Reserve once per speech onset. Measure PCM arrivals on the microphone clock."""
+    def __init__(self):
+        self.recent = []
+        self.turn = self.unit = None
+
+    def processed(self, event):
+        if event.get("listen_only") or event.get("interrupt"):
+            self.turn = self.unit = None
+            return
+        self.unit = event if event.get("decision") == "speak" else None
+
+    def padding(self, pcm, position, blocked):
+        # A receipt may have no audio or several deltas. Only the first
+        # nonempty delta can start a reserve or contribute a lag sample.
+        if not pcm or self.unit is None:
+            return 0
+        unit, self.unit = self.unit, None
+        turn = unit.get("turn_id")
+        fresh = turn != self.turn
+        self.turn = turn
+        if blocked or not turn or not any(pcm):
+            return 0
+        # Delay relative to the end of this input unit, in 24 kHz samples.
+        # A local hold freezes both the mic clock and playout.
+        lag = position + FRAME // 2 - unit["sample_end"]
+        reserve = 0
+        if fresh and unit.get("turn_end") is False:
+            reserve = 150 * RATE // 1000
+            if self.recent:
+                target = max(self.recent) - lag + FRAME // 2
+                reserve = max(40 * RATE // 1000, min(reserve, target))
+        self.recent = (self.recent + [lag])[-4:]
+        return 2 * reserve
+
+
 class Conversation(Audio):
     """Reserve at most one annotation per input second on the same socket as the PCM."""
-    def __init__(self, buffer_ms=0, duck_db=12, text_output=False, annotations=True):
+    def __init__(self, buffer_ms=0, duck_db=12, text_output=False, annotations=True,
+                 adaptive_buffer=False):
         super().__init__(buffer_ms, duck_db)
+        if adaptive_buffer and (not annotations or text_output or buffer_ms):
+            raise RuntimeError("Adaptive buffering requires timed voice output without a fixed reserve.")
+        self.reserve = AdaptiveReserve() if adaptive_buffer else None
         self.text_output = text_output
         self.annotations = annotations
         self.position = 0
@@ -59,6 +99,12 @@ class Conversation(Audio):
         self.annotated = self.interrupt_at = None
         self.observe = False
         self.words = ""
+
+    def append(self, pcm):
+        if self.reserve:
+            blocked = self.paused or self.observe or self.interrupt_at is not None
+            self.buffer_bytes = self.reserve.padding(pcm, self.position, blocked)
+        super().append(pcm)
 
     def command(self, line):
         key = line.strip().lower()
@@ -116,6 +162,8 @@ class Conversation(Audio):
         if type(end) is not int or end != self.processed_end + RATE or end > self.position:
             raise RuntimeError("Unexpected microphone sample_end. Reconnect to start a fresh conversation.")
         self.processed_end = end
+        if self.reserve:
+            self.reserve.processed(event)
         if self.interrupt_at is None or event["sample_start"] < self.interrupt_at:
             return
         if (event["sample_start"] != self.interrupt_at or not event.get("interrupt")
@@ -213,7 +261,8 @@ async def run(args):
             update = json.loads(await asyncio.wait_for(ws.recv(), 120))
             if update["type"] != "session.updated" or update["session"]["output_modalities"] != ["text"]:
                 raise RuntimeError(update.get("error", "Text output unavailable"))
-        audio = Conversation(args.buffer_ms, args.duck_db, args.text_output, annotations)
+        audio = Conversation(args.buffer_ms, args.duck_db, args.text_output, annotations,
+                             args.adaptive_buffer)
         fmt = ["--raw", "--format", "s16", "--rate", str(RATE), "--channels", "1",
                "--latency", "20ms", "-"]
         playback = None
@@ -235,20 +284,29 @@ async def run(args):
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
-if __name__ == "__main__":
+def options(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--url", default="ws://127.0.0.1:19067/v1/realtime")
     p.add_argument("--text-output", action="store_true", help="print spoken text without audio playback")
-    p.add_argument("--buffer-ms", type=int, default=0, help="prefill on an empty playback queue (0 to 500)")
+    reserve = p.add_mutually_exclusive_group()
+    reserve.add_argument("--buffer-ms", type=int, default=0, help="prefill on an empty playback queue (0 to 500)")
+    reserve.add_argument("--adaptive-buffer", action="store_true",
+                         help="reserve up to 150 ms once at speech onset using timed unit receipts")
     p.add_argument("--duck-db", type=int, default=12,
                    help="playback reduction toggled by d + Enter (1 to 60 dB, default 12, starts off)")
-    args = p.parse_args()
+    args = p.parse_args(argv)
+    if args.adaptive_buffer and args.text_output:
+        p.error("--adaptive-buffer requires audio output")
     if not 0 <= args.buffer_ms <= 500:
         p.error("--buffer-ms must be 0 to 500")
     if not 1 <= args.duck_db <= 60:
         p.error("--duck-db must be 1 to 60")
+    return args
+
+
+if __name__ == "__main__":
     try:
-        asyncio.run(run(args))
+        asyncio.run(run(options()))
     except KeyboardInterrupt:
         pass
     except RuntimeError as error:
