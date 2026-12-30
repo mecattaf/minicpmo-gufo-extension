@@ -1,0 +1,19 @@
+{"mode":"correct","unknown_rejected":true}
+{"decision":"listen","late_ms":0,"n_past":426,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":154,"unit":0}
+{"decision":"listen","late_ms":0,"n_past":466,"pcm_samples":0,"request":{"arguments":{"city":"Paris"},"id":"tc_000001","name":"get_weather"},"spoken":"","standalone":[],"total_ms":483,"unit":1}
+{"decision":"listen","late_ms":0,"n_past":502,"pcm_samples":0,"spoken":"","standalone":[],"tool_started":"tc_000001","total_ms":174,"unit":2}
+{"decision":"slot_eos","late_ms":0,"n_past":543,"pcm_samples":24000,"spoken":"Two plus two is four.","standalone":["math"],"total_ms":649,"unit":3}
+{"decision":"turn_eos","late_ms":0,"n_past":565,"pcm_samples":23040,"spoken":"","standalone":[],"total_ms":372,"unit":4}
+{"decision":"listen","late_ms":0,"n_past":585,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":154,"unit":5}
+{"decision":"listen","late_ms":0,"n_past":620,"pcm_samples":0,"spoken":"","standalone":["change"],"total_ms":180,"unit":6}
+{"decision":"turn_eos","late_ms":0,"n_past":643,"pcm_samples":21120,"spoken":" Blue","standalone":[],"total_ms":396,"unit":7}
+{"decision":"listen","late_ms":0,"n_past":663,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":155,"unit":8}
+{"decision":"listen","duplicate_rejected":true,"late_ms":0,"n_past":713,"pcm_samples":0,"spoken":"","standalone":[],"tool_result":"tc_000001","total_ms":205,"unit":9}
+{"decision":"listen","late_ms":0,"n_past":733,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":153,"unit":10}
+{"decision":"listen","late_ms":0,"n_past":753,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":153,"unit":11}
+{"decision":"listen","late_ms":0,"n_past":773,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":186,"unit":12}
+{"decision":"listen","late_ms":0,"n_past":793,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":156,"unit":13}
+{"decision":"listen","late_ms":0,"n_past":813,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":154,"unit":14}
+{"decision":"listen","late_ms":0,"n_past":833,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":156,"unit":15}
+{"decision":"listen","late_ms":0,"n_past":853,"pcm_samples":0,"spoken":"","standalone":[],"total_ms":157,"unit":16}
+{"protocol_ok":true,"voiced_units":3}

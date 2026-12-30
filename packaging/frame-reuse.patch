@@ -1,0 +1,62 @@
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -12125,6 +12125,15 @@
+     DuplexPipeline * dup = ctx_omni->duplex;
+     const int hidden_size = llama_n_embd(llama_get_model(ctx_omni->ctx_llama));
+ 
++    // Per-session, consecutive identical live pictures only. Reuse just
++    // the vision encoder output, never the positions, microphone or KV.
++    const bool reuse = ctx_omni->version == omni::OmniVersion::O5 &&
++                       !std::getenv("MCPMO_DISABLE_FRAME_REUSE");
++    std::shared_ptr<const vision_image_u8> previous;
++    int previous_slices = -1;
++    decltype(DuplexPrefillPacket::vision_embed) previous_embed;
++    decltype(DuplexPrefillPacket::vision_grid) previous_grid;
++
+     while (dup->running.load()) {
+         std::unique_ptr<DuplexEncodeReq> req;
+         {
+@@ -12231,7 +12240,15 @@
+         auto vpm_task = [&]() -> double {
+             if (!has_img) return 0.0;
+             auto t0 = std::chrono::high_resolution_clock::now();
+-            if (!omni_image_embed_make_chunks_ex(
++            const auto & img = req->decoded_image;
++            if (previous && img && effective_slices == previous_slices &&
++                previous->nx == img->nx && previous->ny == img->ny &&
++                previous->src_nx == img->src_nx && previous->src_ny == img->src_ny &&
++                previous->buf == img->buf) {
++                packet->vision_embed = previous_embed;
++                packet->vision_grid = previous_grid;
++                print_with_timestamp("[prof] identical image index=%d slices=%d\n", req->index, effective_slices);
++            } else if (!omni_image_embed_make_chunks_ex(
+                     ctx_omni->ctx_vision,
+                     params->cpuparams.n_threads,
+                     req->img_fname,
+@@ -12242,6 +12259,14 @@
+                         req->img_fname.empty() ? "<in-memory>" : req->img_fname.c_str());
+                 packet->vision_embed.clear();
+                 vision_failed = true;
++                previous.reset();
++            } else if (reuse && img && img->buf.size() <= 24u * 1024 * 1024) {
++                previous = img;
++                previous_slices = effective_slices;
++                previous_embed = packet->vision_embed;
++                previous_grid = packet->vision_grid;
++            } else {
++                previous.reset();
+             }
+             auto t1 = std::chrono::high_resolution_clock::now();
+             return std::chrono::duration<double, std::milli>(t1 - t0).count();
+@@ -12302,6 +12327,11 @@
+         };
+ 
+         double vpm_ms = 0.0, apm_ms = 0.0;
++        if (!has_img && previous) {
++            previous.reset();
++            previous_embed.clear();
++            previous_grid.clear();
++        }
+         if (has_img && has_aud) {
+             auto apm_future = std::async(std::launch::async, apm_task);
+             vpm_ms = vpm_task();

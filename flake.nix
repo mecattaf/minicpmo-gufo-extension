@@ -26,7 +26,7 @@
           rev = "de250a94fbeb31711891e702b12963002bf676a7";
           hash = "sha256-bnF9VKCJBkq5+IT5OaTftezr6TTBnwDFrpzOX6QPE/Q=";
         };
-        patches = [ ./packaging/igpu.patch ./packaging/gufo-qwen4.patch ./packaging/diagnostics.patch ./packaging/tts-head.patch ];
+        patches = [ ./packaging/igpu.patch ./packaging/gufo-qwen4.patch ./packaging/diagnostics.patch ./packaging/tts-head.patch ./packaging/fc-listen.patch ./packaging/frame-reuse.patch ];
         inherit (packages.llama-cpp-reference) nativeBuildInputs buildInputs;
         GUFO_SOURCE_DIR = gufo;
         # Avoid recording the build machine's CPU features in a shared binary.
@@ -73,6 +73,7 @@
         } ''
           mkdir -p "$out/bin"
           makeWrapper ${host}/bin/gufo "$out/bin/gufo" \
+            --set-default OMNI_SLICE_CAP 9 \
             --set-default GUFO_EXTENSIONS_DIR ${modules}
           ln -s gufo "$out/bin/gufo-server"
         '';

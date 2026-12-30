@@ -1,15 +1,110 @@
 """Client transport tests. No network or audio devices needed."""
+import asyncio
+import base64
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
+from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
-from talk import Audio, FRAME, SILENCE
+from talk import Audio, Conversation, FRAME, RATE, SILENCE, pump, receive, run
 from render import buffered, immediate
 from array import array
 
 
 class TestControls(unittest.TestCase):
+    def test_quiet_and_message_share_one_unit(self):
+        audio = Conversation()
+        audio.command("l")
+        audio.command("/say Use Café A")
+        self.assertEqual(audio.before_packet(), dict(type="input_audio_buffer.annotate",
+                         sample_start=0, listen_only=True, text="Use Café A"))
+        audio.command("/say Next")
+        with self.assertRaises(ValueError):
+            audio.command("/say Overwrite")
+        audio.command("l")
+        for _ in range(49):
+            self.assertIsNone(audio.before_packet())
+        self.assertEqual(audio.before_packet(), dict(type="input_audio_buffer.annotate",
+                         sample_start=RATE, listen_only=False, text="Next"))
+        for bad in ("/say ", "/say \0", "/say " + "é" * 1025):
+            with self.assertRaises(ValueError):
+                audio.command(bad)
+        audio.command("/say " + "é" * 1024)
+
+    def test_interrupt_waits_for_next_free_unit(self):
+        audio = Conversation()
+        audio.command("l")
+        audio.before_packet()
+        audio.append(SILENCE * 4)
+        audio.command("x")
+        self.assertFalse(audio.pending)
+        self.assertEqual(audio.interrupt_at, RATE)
+        audio.command("l")
+        for _ in range(49):
+            self.assertIsNone(audio.before_packet())
+        self.assertEqual(audio.before_packet(), dict(type="input_audio_buffer.annotate",
+                         sample_start=RATE, listen_only=True, interrupt=True))
+        audio.processed(dict(sample_start=0))
+        self.assertEqual(audio.interrupt_at, RATE)
+        with self.assertRaises(RuntimeError):
+            audio.processed(dict(sample_start=RATE, interrupt=False))
+
+    def test_legacy_controls(self):
+        audio = Conversation(annotations=False)
+        for command in ("x", "l", "/say test"):
+            with self.assertRaises(ValueError):
+                audio.command(command)
+        for command in ("d", "m", ""):
+            audio.command(command)
+        self.assertTrue(audio.ducked and audio.muted and audio.paused)
+        self.assertEqual(audio.tick(SILENCE), (None, SILENCE))
+        self.assertEqual(audio.position, 0)
+
+    def test_duck_fades_without_skipping_audio_or_altering_mic(self):
+        audio = Audio(duck_db=20)
+        mic = bytes([27]) * FRAME
+        tone = array("h", [24000] * (FRAME // 2)).tobytes()
+        extremes = array("h", [-32768, 32767] * (FRAME // 4)).tobytes()
+        tail = bytes([9]) * FRAME
+        audio.append(tone + tone + extremes + tone + tail)
+        self.assertEqual(audio.tick(mic), (mic, tone))
+        audio.ducked = True
+        sent, down = audio.tick(mic)
+        self.assertEqual(sent, mic)
+        self.assertEqual(array("h", down).tolist(), list(range(23955, 2399, -45)))
+        self.assertEqual(audio.pending, extremes + tone + tail)
+        quiet = array("h", [-3277, 3277] * (FRAME // 4)).tobytes()
+        self.assertEqual(audio.tick(mic), (mic, quiet))
+        audio.ducked = False
+        sent, up = audio.tick(mic)
+        self.assertEqual(sent, mic)
+        self.assertEqual(array("h", up).tolist(), list(range(2445, 24001, 45)))
+        self.assertEqual(audio.tick(mic), (mic, tail))
+        self.assertFalse(audio.pending)
+
+    def test_duck_independent_of_hold_mute_and_buffer(self):
+        audio = Audio(20)
+        tone = array("h", [10000] * (FRAME // 2)).tobytes()
+        audio.append(tone)
+        audio.paused = audio.ducked = True
+        self.assertEqual(audio.tick(tone), (None, SILENCE))
+        self.assertEqual(audio.pending, SILENCE + tone)
+        audio.paused = False
+        self.assertEqual(audio.tick(tone), (tone, SILENCE))
+        audio.muted = True
+        quiet = array("h", [2512] * (FRAME // 2)).tobytes()
+        self.assertEqual(audio.tick(tone), (SILENCE, quiet))
+        audio.ducked = audio.muted = False
+        self.assertEqual(audio.tick(tone), (tone, SILENCE))
+        audio.append(tone)
+        self.assertEqual(audio.tick(tone), (tone, SILENCE))
+        self.assertEqual(audio.tick(tone), (tone, tone))
+
     def test_midword_pause(self):
         audio = Audio()
         a, b = bytes([12]) * FRAME, bytes([13]) * FRAME
@@ -48,6 +143,66 @@ class TestControls(unittest.TestCase):
             audio.append(b"1")
         with self.assertRaises(RuntimeError):
             audio.append(bytes(6 * 48000))
+
+
+class LiveControls(unittest.IsolatedAsyncioTestCase):
+    async def test_interrupt_last_packet_and_ignore_in_flight_output(self):
+        audio = Conversation()
+        for _ in range(49):
+            audio.before_packet()
+        stale = bytes([7]) * FRAME
+        fresh = bytes([8]) * FRAME
+        audio.append(stale)
+        audio.command("x")
+        self.assertFalse(audio.pending)
+        mic, ws = asyncio.StreamReader(), AsyncMock()
+        mic.feed_data(fresh + stale)
+        mic.feed_eof()
+        with self.assertRaises(asyncio.IncompleteReadError):
+            await pump(ws, audio, mic, None)
+        note, last, first = [json.loads(c.args[0]) for c in ws.send.await_args_list]
+        self.assertEqual(note["sample_start"], 0)
+        self.assertTrue(note["interrupt"])
+        self.assertEqual(base64.b64decode(last["audio"]), fresh)
+        self.assertEqual(base64.b64decode(first["audio"]), stale)
+
+        def chunk(data):
+            return dict(type="response.output_audio.delta", delta=base64.b64encode(data).decode())
+
+        def text(value):
+            return dict(type="response.output_audio_transcript.delta", delta=value)
+
+        async def events():
+            for event in (chunk(stale), text("old"), dict(type="input_audio_buffer.annotated"),
+                          chunk(stale), dict(type="input_audio_buffer.processed", sample_start=0,
+                                             interrupt=True, listen_only=True, decision="listen"),
+                          chunk(fresh), text("new")):
+                yield json.dumps(event)
+        with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()):
+            await receive(events(), audio)
+        self.assertEqual(audio.pending, fresh)
+        self.assertEqual(out.getvalue(), "new")
+        self.assertIsNone(audio.interrupt_at)
+
+    async def test_text_mode_opens_only_the_microphone(self):
+        ws = AsyncMock()
+        ws.recv.side_effect = [json.dumps(dict(type="session.created", session={})),
+                               json.dumps(dict(type="session.updated", session={"output_modalities": ["text"]}))]
+        ws.__aiter__.return_value = [json.dumps(dict(type="response.output_text.delta", delta="Four"))]
+        connection = AsyncMock()
+        connection.__aenter__.return_value = ws
+        client = SimpleNamespace(connect=lambda *a, **k: connection)
+        mic = SimpleNamespace(stdout=asyncio.StreamReader(), returncode=0, wait=AsyncMock())
+        args = SimpleNamespace(url="ws://example.invalid", buffer_ms=0, duck_db=12, text_output=True)
+        with (patch.dict(sys.modules, {"websockets.asyncio.client": client}),
+              patch("talk.controls", lambda _: asyncio.sleep(10)),
+              patch("asyncio.create_subprocess_exec", AsyncMock(return_value=mic)) as launch,
+              redirect_stdout(StringIO()) as out):
+            await asyncio.wait_for(run(args), 1)
+        self.assertEqual(out.getvalue(), "Four")
+        self.assertEqual(launch.await_count, 1)
+        self.assertEqual(launch.await_args.args[0], "pw-record")
+        self.assertEqual(json.loads(ws.send.await_args.args[0])["session"]["output_modalities"], ["text"])
 
 
 if __name__ == "__main__":

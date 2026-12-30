@@ -10,7 +10,7 @@ if(NOT EXISTS "${OMNI_SOURCE_DIR}/tools/omni/omni.h" OR NOT IS_DIRECTORY "${OMNI
 endif()
 
 set(OMNI_RUNTIME_DIR "${OMNI_BUILD_DIR}/bin" CACHE PATH "Installed libomni directory")
-add_library(Duplex SHARED duplex.cpp)
+add_library(Duplex SHARED duplex.cpp tools.cpp)
 set_target_properties(Duplex PROPERTIES
   OUTPUT_NAME minicpmo_duplex
   INSTALL_RPATH "${OMNI_RUNTIME_DIR}"
@@ -33,7 +33,7 @@ target_link_libraries(Duplex PRIVATE Threads::Threads
 target_link_options(Duplex PRIVATE LINKER:-z,defs)
 
 install(TARGETS Duplex EXPORT MiniCPMO)
-install(FILES duplex.hpp DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(FILES duplex.hpp tools.hpp DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
 install(EXPORT MiniCPMO FILE MiniCPMOConfig.cmake NAMESPACE MiniCPMO::
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/MiniCPMO")
 

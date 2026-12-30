@@ -4,17 +4,21 @@ import argparse
 import asyncio
 import base64
 import json
+import struct
 import sys
 from contextlib import AsyncExitStack
 
 RATE = 24000
 FRAME = RATE * 2 // 50  # 20 ms mono PCM16
 SILENCE = bytes(FRAME)
+SAMPLES = struct.Struct(f"<{FRAME // 2}h")
 
 
 class Audio:
-    def __init__(self, buffer_ms=0):
-        self.paused = self.muted = False
+    def __init__(self, buffer_ms=0, duck_db=12):
+        self.paused = self.muted = self.ducked = False
+        self.duck_db = duck_db
+        self.gain = 1.0
         self.pending = bytearray()
         self.buffer_bytes = buffer_ms * RATE // 1000 * 2
 
@@ -32,16 +36,96 @@ class Audio:
             return None, SILENCE
         output = bytes(self.pending[:FRAME]).ljust(FRAME, b"\0")
         del self.pending[:FRAME]
+        # Fade over the next 20 ms of playback. The queued PCM and microphone
+        # stay untouched, even when a frame straddles two response items.
+        target = 10 ** (-self.duck_db / 20) if self.ducked else 1.0
+        if self.gain != 1.0 or target != 1.0:
+            samples = SAMPLES.unpack(output)
+            step = (target - self.gain) / len(samples)
+            output = SAMPLES.pack(*(round(x * (self.gain + i * step))
+                                    for i, x in enumerate(samples, 1)))
+            self.gain = target
         return SILENCE if self.muted else mic, output
+
+
+class Conversation(Audio):
+    """Reserve at most one annotation per input second on the same socket as the PCM."""
+    def __init__(self, buffer_ms=0, duck_db=12, text_output=False, annotations=True):
+        super().__init__(buffer_ms, duck_db)
+        self.text_output = text_output
+        self.annotations = annotations
+        self.position = 0
+        self.annotated = self.interrupt_at = None
+        self.observe = False
+        self.words = ""
+
+    def command(self, line):
+        key = line.strip().lower()
+        if not key:
+            self.paused = not self.paused
+        elif key == "d" and not self.text_output:
+            self.ducked = not self.ducked
+        elif key == "m":
+            self.muted = not self.muted
+        elif not self.annotations:
+            raise ValueError("This server has no timed input controls.")
+        elif key == "l":
+            self.observe = not self.observe
+        elif key == "x":
+            self.pending.clear()
+            start = self.position // RATE * RATE
+            # An already annotated unit cannot be changed. Ignore earlier
+            # output until the server processes this particular interruption.
+            if self.interrupt_at != start:
+                self.interrupt_at = start + RATE if self.annotated == start else start
+        elif key.startswith("/say "):
+            text = line.strip()[5:].strip()
+            if self.words:
+                raise ValueError("A typed message is still waiting for its input unit.")
+            if not text or "\0" in text or len(text.encode()) > 2048:
+                raise ValueError("Use 1 to 2048 UTF-8 bytes without NUL.")
+            self.words = text
+        else:
+            raise ValueError("Unknown command.")
+
+    def before_packet(self):
+        # Called only for a packet that will actually be sent. A hold freezes
+        # this clock. Muting still sends every frame, filled with zeros.
+        start = self.position // RATE * RATE
+        self.position += FRAME // 2
+        interrupt = self.interrupt_at == start
+        if self.annotated == start or not (interrupt or self.observe or self.words):
+            return None
+        self.annotated = start
+        note = dict(type="input_audio_buffer.annotate", sample_start=start,
+                    listen_only=self.observe or interrupt)
+        if interrupt:
+            note["interrupt"] = True
+        if self.words:
+            note["text"], self.words = self.words, ""
+        return note
+
+    def processed(self, event):
+        if self.interrupt_at is None or event["sample_start"] < self.interrupt_at:
+            return
+        if (event["sample_start"] != self.interrupt_at or not event.get("interrupt")
+                or not event.get("listen_only") or event["decision"] != "listen"):
+            raise RuntimeError("Gufo did not confirm the requested interruption")
+        self.interrupt_at = None
+        print("\n[Interruption processed]", file=sys.stderr)
 
 
 async def pump(ws, audio, mic, speaker):
     while True:
         mic_frame = await mic.readexactly(FRAME)
         send, play = audio.tick(mic_frame)
-        speaker.write(play)
-        await speaker.drain()
+        if speaker is not None:
+            speaker.write(play)
+            await speaker.drain()
         if send is not None:
+            note = audio.before_packet()
+            if note:
+                await ws.send(json.dumps(note))
             await ws.send(json.dumps(dict(type="input_audio_buffer.append",
                                           audio=base64.b64encode(send).decode())))
 
@@ -51,9 +135,15 @@ async def receive(ws, audio):
         event = json.loads(message)
         if event["type"] == "error":
             raise RuntimeError(event["error"])
+        if event["type"] == "input_audio_buffer.processed":
+            audio.processed(event)
+        if audio.interrupt_at is not None:
+            continue
         if event["type"] == "response.output_audio.delta":
+            if audio.text_output:
+                raise RuntimeError("Unexpected audio in text mode")
             audio.append(base64.b64decode(event["delta"], validate=True))
-        if event["type"] == "response.output_audio_transcript.delta":
+        if event["type"] in ("response.output_audio_transcript.delta", "response.output_text.delta"):
             print(event["delta"], end="", flush=True)
 
 
@@ -62,20 +152,30 @@ async def controls(audio):
     loop = asyncio.get_running_loop()
     pipe, _ = await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(stream), sys.stdin)
     try:
-        print("Enter pauses/resumes, m + Enter mutes/unmutes, q + Enter quits.", flush=True)
+        print("Press Enter to hold/resume. Type a command then Enter. "
+              "m toggles mic mute, q quits.", file=sys.stderr)
+        if not audio.text_output:
+            print(f"d lowers/restores playback by {audio.duck_db} dB.", file=sys.stderr)
+        if audio.annotations:
+            print("x interrupts, l toggles listen-only, /say TEXT sends a message.", file=sys.stderr)
         while line := await stream.readline():
-            key = line.strip().lower()
-            if key == b"q":
+            if line.strip().lower() == b"q":
                 return
-            if key == b"":
-                audio.paused = not audio.paused
-            elif key == b"m":
-                audio.muted = not audio.muted
-            else:
-                print("Use Enter, m or q.", flush=True)
+            try:
+                audio.command(line.decode("utf-8"))
+            except ValueError as e:
+                print(e, file=sys.stderr)
                 continue
-            status = "paused" if audio.paused else "running"
-            print(f"\n[{status}, mic {'muted' if audio.muted else 'on'}]", flush=True)
+            state = ["paused" if audio.paused else "running", "mic muted" if audio.muted else "mic on"]
+            if not audio.text_output:
+                state.append(f"-{audio.duck_db} dB" if audio.ducked else "normal volume")
+            if audio.observe:
+                state.append("listen-only")
+            if audio.interrupt_at is not None:
+                state.append("interrupt pending")
+            if audio.words:
+                state.append("message queued")
+            print("\n[" + ", ".join(state) + "]", file=sys.stderr)
     finally:
         pipe.close()
 
@@ -92,15 +192,25 @@ async def run(args):
         event = json.loads(await asyncio.wait_for(ws.recv(), 120))
         if event["type"] != "session.created":
             raise RuntimeError(event)
-        audio = Audio(args.buffer_ms)
+        duplex = event["session"].get("duplex", {})
+        annotations = duplex.get("unit_samples") == RATE and duplex.get("annotations", False)
+        if args.text_output:
+            await ws.send(json.dumps(dict(type="session.update", session={"output_modalities": ["text"]})))
+            update = json.loads(await asyncio.wait_for(ws.recv(), 120))
+            if update["type"] != "session.updated" or update["session"]["output_modalities"] != ["text"]:
+                raise RuntimeError(update.get("error", "Text output unavailable"))
+        audio = Conversation(args.buffer_ms, args.duck_db, args.text_output, annotations)
         fmt = ["--raw", "--format", "s16", "--rate", str(RATE), "--channels", "1",
                "--latency", "20ms", "-"]
-        speaker = await asyncio.create_subprocess_exec("pw-play", *fmt, stdin=asyncio.subprocess.PIPE)
-        stack.push_async_callback(close, speaker)
+        playback = None
+        if not args.text_output:
+            speaker = await asyncio.create_subprocess_exec("pw-play", *fmt, stdin=asyncio.subprocess.PIPE)
+            stack.push_async_callback(close, speaker)
+            playback = speaker.stdin
         mic = await asyncio.create_subprocess_exec("pw-record", *fmt, stdout=asyncio.subprocess.PIPE)
         stack.push_async_callback(close, mic)
         tasks = [asyncio.create_task(coro) for coro in (
-            pump(ws, audio, mic.stdout, speaker.stdin), receive(ws, audio), controls(audio))]
+            pump(ws, audio, mic.stdout, playback), receive(ws, audio), controls(audio))]
         try:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
@@ -114,10 +224,15 @@ async def run(args):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--url", default="ws://127.0.0.1:19067/v1/realtime")
+    p.add_argument("--text-output", action="store_true", help="print spoken text without audio playback")
     p.add_argument("--buffer-ms", type=int, default=0, help="prefill on an empty playback queue (0 to 500)")
+    p.add_argument("--duck-db", type=int, default=12,
+                   help="playback reduction toggled by d + Enter (1 to 60 dB, default 12, starts off)")
     args = p.parse_args()
     if not 0 <= args.buffer_ms <= 500:
         p.error("--buffer-ms must be 0 to 500")
+    if not 1 <= args.duck_db <= 60:
+        p.error("--duck-db must be 1 to 60")
     try:
         asyncio.run(run(args))
     except KeyboardInterrupt:

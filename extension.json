@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "minicpmo",
   "version": "0.1.0",
-  "api_version": ">= 0.3.139",
+  "api_version": ">= 0.3.140",
   "entry": "minicpmo_register",
   "registration_target": "gufo_minicpmo",
   "depends": [],
@@ -177,6 +177,28 @@
         "minicpmo-realtime"
       ],
       "help": "Server-wide duplex system instructions, up to 2048 tokens"
+    },
+    {
+      "name": "--minicpmo-vision",
+      "type": "boolean",
+      "commands": [
+        "serve asr"
+      ],
+      "providers": [
+        "minicpmo-realtime"
+      ],
+      "help": "Load the optional vision encoder for realtime images"
+    },
+    {
+      "name": "--minicpmo-max-slices",
+      "type": "integer",
+      "commands": [
+        "serve asr"
+      ],
+      "providers": [
+        "minicpmo-realtime"
+      ],
+      "help": "Limit visual slices per image (1 to 9, requires --minicpmo-vision)"
     }
   ]
 }

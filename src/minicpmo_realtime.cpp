@@ -9,6 +9,7 @@
 #include <gufo/ext/registry.hpp>
 #include <utility>
 
+#include "microphone.hpp"
 #include "minicpmo_speak.hpp"
 
 namespace gufo::models::minicpmo {
@@ -20,13 +21,35 @@ bool Fail(std::string* error, std::string message) {
   return false;
 }
 
-// Gufo's WebSocket accepts arbitrary PCM16 chunks at 24 kHz. Keep the
-// unconsumed suffix across replies, including input received during playback.
+const char* PictureStatus(mcpmo::Picture value) {
+  using P = mcpmo::Picture;
+  switch (value) {
+    case P::none:
+      return "none";
+    case P::accepted:
+      return "accepted";
+    case P::missing:
+      return "missing";
+    case P::late:
+      return "late";
+    case P::future:
+      return "future";
+    case P::invalid:
+      return "invalid";
+    case P::disabled:
+      return "disabled";
+  }
+  throw std::logic_error("unexpected picture disposition");
+}
+
 class Conversation final : public ext::VoiceConversation {
 public:
-  Conversation(std::unique_ptr<mcpmo::Duplex> session,
-               std::shared_ptr<std::atomic_bool> busy)
-      : engine_(std::move(session)), busy_(std::move(busy)) {}
+  Conversation(mcpmo::Model model, std::unique_ptr<mcpmo::Duplex> session,
+               std::shared_ptr<std::atomic_bool> busy, int slices)
+      : model_(std::move(model)),
+        engine_(std::move(session)),
+        busy_(std::move(busy)),
+        slices_(slices) {}
   ~Conversation() override {
     engine_.reset();
     busy_->store(false);
@@ -35,33 +58,85 @@ public:
   std::optional<bool> duplex_reply_ready() const noexcept override {
     return pending_.has_value();
   }
+  std::size_t duplex_unit_samples() const noexcept override {
+    return Microphone::kRate;
+  }
+  std::optional<Processed> processed_unit() const override {
+    return processed_;
+  }
   bool Configure(const Settings& settings, std::string* error) override {
-    if (!settings.instructions.empty() || !settings.tools.empty() ||
-        !settings.audio_output || settings.reasoning ||
-        !settings.voice.empty() || settings.max_output_tokens != 4096 ||
-        settings.seed)
-      return Fail(error,
-                  "MiniCPM-o accepts continuous audio with the configured "
-                  "server voice");
+    if (settings.reasoning || !settings.voice.empty() ||
+        settings.max_output_tokens != 4096 || settings.seed ||
+        !settings.response_instructions.empty() || !settings.call_tools ||
+        settings.out_of_band)
+      return Fail(error, "unsupported MiniCPM-o session setting");
+    mcpmo::SessionOptions next{settings.instructions, settings.tools,
+                               !settings.audio_output};
+    if (session_.instructions == next.instructions &&
+        session_.tools == next.tools &&
+        session_.text_output == next.text_output && engine_)
+      return true;
+    if (seq_ || mic_.open() || annotation_)
+      return Fail(error, "configure the session before sending input");
+    try {
+      // Only one set of workers may use these weights. The previous
+      // configuration has no input yet, so it is safe to recreate on error.
+      engine_.reset();
+      engine_ = std::make_unique<mcpmo::Duplex>(model_, next);
+      session_ = std::move(next);
+      return true;
+    } catch (const std::exception& e) {
+      return Fail(error, e.what());
+    }
+  }
+  bool Annotate(const Annotation& a, std::string* error) override {
+    if (failed_ || pending_ || annotation_)
+      return Fail(error, "duplex unit unavailable for annotation");
+    mcpmo::Input in;
+    in.seq = seq_ + 1;
+    in.listen_only = a.listen_only;
+    in.interrupt = a.interrupt;
+    in.text = a.text;
+    if (!a.image_id.empty()) {
+      in.image_seq = in.seq;
+      in.image = a.image;
+      in.max_slices = slices_;
+    }
+    annotation_ = std::move(in);
     return true;
   }
   bool AppendAudio(std::span<const float> pcm, std::string* error) override {
+    processed_.reset();
     if (failed_)
       return Fail(error, "duplex inference failed, reopen the conversation");
-    if (pcm.size() > kRate)
+    if (pcm.size() > Microphone::kRate)
       return Fail(error, "send at most one second per audio append");
     if (pending_)
       return Fail(error, "previous duplex result is still pending");
-    input_.insert(input_.end(), pcm.begin(), pcm.end());
-    if (input_.size() < kRate)
-      return true;
     try {
-      const auto unit =
-          core::Resample(std::span(input_).first(kRate), kRate, 16000);
-      input_.erase(input_.begin(), input_.begin() + kRate);
-      auto result = engine_->step(unit.data(), unit.size());
-      if (result.speak || !result.text.empty() || !result.pcm.empty())
-        pending_ = std::move(result);
+      if (!engine_)
+        engine_ = std::make_unique<mcpmo::Duplex>(model_, session_);
+      const mcpmo::Input empty;
+      auto result =
+          mic_.append(*engine_, pcm, annotation_ ? *annotation_ : empty);
+      if (!result)
+        return true;
+      annotation_.reset();
+      auto& unit = *result;
+      seq_ = unit.seq;
+      if (unit.speak && !speaking_) {
+        ++turn_;
+        delivered_ = false;
+      }
+      const auto turn_id = (speaking_ || unit.speak) ? turn_ : 0;
+      speaking_ = turn_id && !unit.turn_ended;
+      processed_ = Processed{
+          unit.seq,         unit.frame_id,   turn_id,
+          unit.speak,       unit.turn_ended, PictureStatus(unit.picture),
+          unit.decision_ms, unit.total_ms,   unit.context_tokens};
+      if (unit.speak || !unit.text.empty() || !unit.pcm.empty() ||
+          !unit.calls.empty())
+        pending_ = std::move(unit);
       return true;
     } catch (const std::exception& e) {
       failed_ = true;
@@ -80,56 +155,96 @@ public:
     const auto cancelled = [&] {
       return callbacks.cancelled && callbacks.cancelled();
     };
-    if (cancelled() || (!unit.text.empty() && !callbacks.on_text(unit.text)) ||
-        cancelled() || (!unit.pcm.empty() && !callbacks.on_audio(unit.pcm))) {
+    const auto cancel = [&] {
       reply->cancelled = true;
-      if (!engine_->cut_reply())
-        failed_ = true;
+      // The native snapshot covers an entire reply. Rewinding an older
+      // unit would also erase intervening microphone input and tool state.
+      if (!delivered_ && unit.speak && session_.tools.empty() &&
+          !session_.text_output) {
+        if (!engine_->cut_reply())
+          failed_ = true;
+        speaking_ = false;
+      }
       return true;
-    }
-    reply->text = std::move(unit.text);
-    reply->audio_samples = unit.pcm.size();
-    if (!reply->text.empty())
+    };
+    if (cancelled())
+      return cancel();
+    if (!unit.text.empty()) {
+      if (!callbacks.on_text(unit.text))
+        return cancel();
+      delivered_ = true;
+      reply->text = std::move(unit.text);
       reply->first_text_ms = unit.total_ms;
-    if (!unit.pcm.empty())
+    }
+    if (cancelled())
+      return cancel();
+    if (!unit.pcm.empty()) {
+      if (!callbacks.on_audio(unit.pcm))
+        return cancel();
+      delivered_ = true;
+      reply->audio_samples = unit.pcm.size();
       reply->first_audio_ms = unit.total_ms;
+    }
+    for (auto& call : unit.calls)
+      reply->calls.push_back({std::move(call.name), std::move(call.arguments),
+                              std::move(call.call_id)});
     return true;
   }
-  bool audio_open() const override { return !input_.empty(); }
+  bool audio_open() const override {
+    return mic_.open() || annotation_.has_value();
+  }
   bool ClearAudio(std::string*) override {
-    input_.clear();
+    mic_.clear();
+    annotation_.reset();
     return true;
   }
   bool CommitAudio(std::size_t*, std::string* error) override {
     return Fail(error, "continuous input has no turn commits");
   }
   bool AddUserText(std::string_view, std::string* error) override {
-    return Fail(error, "this conversation accepts audio only");
+    return Fail(error, "use a user text item on the active duplex unit");
+  }
+  bool AddToolOutput(std::string_view call_id, std::string_view output,
+                     std::string* error) override {
+    if (failed_ || !engine_ || session_.tools.empty())
+      return Fail(error, "no active tool session");
+    std::string problem;
+    if (!engine_->add_tool_output(std::string(call_id), std::string(output),
+                                  problem))
+      return Fail(error, std::move(problem));
+    return true;
   }
   bool AddToolOutputs(std::span<const std::string>,
                       std::string* error) override {
-    return Fail(error, "tool calling is disabled");
+    return Fail(error, "provide each tool output with its call ID");
   }
   bool TruncateReply(std::size_t, std::string* error) override {
     return Fail(error, "the native model cannot roll back partial speech");
   }
 
 private:
-  static constexpr std::size_t kRate = 24000;
+  mcpmo::Model model_;
+  mcpmo::SessionOptions session_;
   std::unique_ptr<mcpmo::Duplex> engine_;
   std::shared_ptr<std::atomic_bool> busy_;
-  std::vector<float> input_;
+  int slices_;
+  Microphone mic_;
+  std::optional<mcpmo::Input> annotation_;
   std::optional<mcpmo::Unit> pending_;
-  bool failed_ = false;
+  std::optional<Processed> processed_;
+  std::int64_t seq_ = 0, turn_ = 0;
+  bool failed_ = false, speaking_ = false, delivered_ = false;
 };
 
 // One native context at a time. Preload before the server reports ready.
 // Only immutable model weights survive disconnect. Recreate all session state.
 class Runner final : public ext::AsrRunner {
 public:
-  explicit Runner(mcpmo::Config config)
+  Runner(mcpmo::Config config, int slices)
       : config_(std::move(config)),
-        model_(config_), first_(std::make_unique<mcpmo::Duplex>(model_)) {}
+        model_(config_),
+        slices_(slices),
+        first_(std::make_unique<mcpmo::Duplex>(model_)) {}
   std::string ModelId() const override {
     return config_.llm.ends_with("-Q8_0.gguf") ? "minicpm-o-5.5-q8-0"
                                                : "minicpm-o-5.5-q4-k-m";
@@ -153,9 +268,8 @@ public:
       return {};
     }
     try {
-      if (!first_)
-        first_ = std::make_unique<mcpmo::Duplex>(model_);
-      return std::make_unique<Conversation>(std::move(first_), busy_);
+      return std::make_unique<Conversation>(model_, std::move(first_), busy_,
+                                            slices_);
     } catch (const std::exception& e) {
       busy_->store(false);
       Fail(error, e.what());
@@ -166,6 +280,7 @@ public:
 private:
   mcpmo::Config config_;
   mcpmo::Model model_;
+  int slices_;
   std::unique_ptr<mcpmo::Duplex> first_;
   std::shared_ptr<std::atomic_bool> busy_ =
       std::make_shared<std::atomic_bool>(false);
@@ -188,28 +303,43 @@ std::unique_ptr<ext::AsrRunner> Create(const ext::AsrRunnerOptions& options,
   }
   mcpmo::Config config;
   config.voice = *voice;
+  if (const auto* vision = ext::FindOption<bool>(opts, "--minicpmo-vision"))
+    config.vision = *vision;
+  int slices = -1;
+  if (const auto* n =
+          ext::FindOption<std::int64_t>(opts, "--minicpmo-max-slices")) {
+    if (!config.vision || *n < 1 || *n > 9) {
+      Fail(error, "--minicpmo-max-slices expects 1 to 9 and --minicpmo-vision");
+      return {};
+    }
+    slices = static_cast<int>(*n);
+  }
   config.context = static_cast<int>(options.maximum_context_tokens);
-  if (const auto* n = ext::FindOption<std::int64_t>(opts, "--minicpmo-startup-listen")) {
+  if (const auto* n =
+          ext::FindOption<std::int64_t>(opts, "--minicpmo-startup-listen")) {
     if (*n < 0 || *n > 3) {
       Fail(error, "--minicpmo-startup-listen expects 0 to 3 seconds");
       return {};
     }
     config.startup_listen = static_cast<int>(*n);
   }
-  if (const auto* p = ext::FindOption<double>(opts, "--minicpmo-speak-threshold")) {
+  if (const auto* p =
+          ext::FindOption<double>(opts, "--minicpmo-speak-threshold")) {
     const auto threshold = static_cast<float>(*p);
     if (!(threshold > 0 && threshold < 1)) {
-      Fail(error, "--minicpmo-speak-threshold must be strictly between 0 and 1");
+      Fail(error,
+           "--minicpmo-speak-threshold must be strictly between 0 and 1");
       return {};
     }
     config.speak_threshold = threshold;
   }
-  if (const auto* prompt = ext::FindOption<std::string>(opts, "--minicpmo-system"))
+  if (const auto* prompt =
+          ext::FindOption<std::string>(opts, "--minicpmo-system"))
     config.system = *prompt;
   if (!Resolve(options.model_root, error))
     return {};
   config.llm = DecoderPath(options.model_root);
-  return std::make_unique<Runner>(std::move(config));
+  return std::make_unique<Runner>(std::move(config), slices);
 }
 }  // namespace
 }  // namespace gufo::models::minicpmo

@@ -5,7 +5,7 @@
    "name": "minicpmo",
    "version": "0.1.0",
 -  "api_version": ">= 0.3.138",
-+  "api_version": ">= 0.3.139",
++  "api_version": ">= 0.3.140",
    "entry": "minicpmo_register",
    "registration_target": "gufo_minicpmo",
    "depends": [],
@@ -32,25 +32,7 @@
        "serving": {
          "hip": true
        }
-@@ -62,7 +78,7 @@
-       "id": "minicpm-o-5.5-q4-k-m",
-       "provider": "minicpmo-duplex",
-       "license": "Apache-2.0",
--      "description": "MiniCPM-o 5.5 Q4_K_M, full-duplex speech with gufo speak --mode chat (CLI only)",
-+      "description": "MiniCPM-o 5.5 Q4_K_M, full-duplex speech with gufo speak --mode chat and /v1/realtime",
-       "components": [
-         {
-           "role": "weights",
-@@ -91,7 +107,7 @@
-       "id": "minicpm-o-5.5-q8-0",
-       "provider": "minicpmo-duplex",
-       "license": "Apache-2.0",
--      "description": "MiniCPM-o 5.5 Q8_0, full-duplex speech with gufo speak --mode chat (CLI only)",
-+      "description": "MiniCPM-o 5.5 Q8_0, full-duplex speech with gufo speak --mode chat and /v1/realtime",
-       "components": [
-         {
-           "role": "weights",
-@@ -116,5 +132,51 @@
+@@ -116,5 +132,73 @@
          }
        ]
      }
@@ -99,6 +81,28 @@
 +        "minicpmo-realtime"
 +      ],
 +      "help": "Server-wide duplex system instructions, up to 2048 tokens"
++    },
++    {
++      "name": "--minicpmo-vision",
++      "type": "boolean",
++      "commands": [
++        "serve asr"
++      ],
++      "providers": [
++        "minicpmo-realtime"
++      ],
++      "help": "Load the optional vision encoder for realtime images"
++    },
++    {
++      "name": "--minicpmo-max-slices",
++      "type": "integer",
++      "commands": [
++        "serve asr"
++      ],
++      "providers": [
++        "minicpmo-realtime"
++      ],
++      "help": "Limit visual slices per image (1 to 9, requires --minicpmo-vision)"
 +    }
    ]
  }

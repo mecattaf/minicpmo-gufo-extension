@@ -3,6 +3,7 @@
 #include "omni.h"
 #include "token2wav/token2wav-impl.h"
 #include "unicode.h"
+#include "vision.h"
 
 #include <algorithm>
 #include <chrono>
@@ -112,18 +113,21 @@ struct Duplex::Impl {
     std::mutex mutex;
     std::condition_variable ready;
     int audio_id = 0;
+    std::int64_t next_seq = 1;
+    bool failed = false;
     bool final = false;
     std::vector<float> audio;
     std::string partial_utf8;
+    Tools tools;
     // Destroy the context first. omni_free joins workers that reference the fields above.
     std::unique_ptr<omni_context, decltype(&omni_free)> ctx{nullptr, &omni_free};
 
-    explicit Impl(const Model::Impl &model) : params(model.params) {
+    Impl(const Model::Impl &model, const SessionOptions &session) : params(model.params) {
         const Config &config = model.config;
         // The pinned O5 shared loader resolves token2wav-gguf beside tts/
         // and defaults to the five steps used by the official prompt cache.
         ctx.reset(omni_init_from_models(model.weights, &params, config.vision ? 2 : 1,
-                                        true, model.tts_dir, -1, "gpu:0", true, ""));
+                                        true, model.tts_dir, -1, "gpu:0", true, "", !session.tools.empty()));
         if (!ctx || ctx->version != omni::OmniVersion::O5 || !ctx->ctx_audio ||
             !ctx->ctx_llama || !ctx->ctx_tts_llama || !ctx->token2wav_initialized ||
             ctx->t2w_config.n_timesteps != 5 ||
@@ -142,6 +146,15 @@ struct Duplex::Impl {
             ctx->ls_speak_threshold = *config.speak_threshold;
         }
         ctx->live_system_prompt = config.system;
+        if (!session.instructions.empty()) {
+            if (!ctx->live_system_prompt.empty()) ctx->live_system_prompt += "\n";
+            ctx->live_system_prompt += session.instructions;
+        }
+        ctx->live_text_output = config.text_output || session.text_output;
+        if (!session.tools.empty()) {
+            tools.setup(ctx.get(), session.tools, ctx->live_system_prompt,
+                        config.voice, !ctx->live_text_output);
+        }
         ctx->async = true;
         // Even LISTEN produces a callback. It may arrive before the LLM result.
         ctx->duplex_unit_cb = [this](int id, const std::vector<float> &pcm, bool done) {
@@ -154,6 +167,25 @@ struct Duplex::Impl {
         if (!omni_duplex_session_begin(ctx.get(), config.voice)) {
             throw std::runtime_error("MiniCPM-o duplex session initialization failed");
         }
+    }
+
+    // Between synchronous units only. libomni's cut_reply also restores the
+    // entire pre-reply KV snapshot, losing intervening microphone frames.
+    // Abort just the pending speech here and retain the input history.
+    void interrupt() {
+        partial_utf8.clear();
+        if (!ctx->live_text_output) {
+            if (!ctx->t2w_thread_info)
+                throw std::runtime_error("speech worker unavailable");
+            auto &info = *ctx->t2w_thread_info;
+            std::unique_lock<std::mutex> lock(info.mtx);
+            omni_abort_audio(ctx.get());
+            if (!info.cv.wait_for(lock, std::chrono::seconds(2),
+                                  [this] { return !ctx->break_event.load(); }) ||
+                ctx->audio_failed.load())
+                throw std::runtime_error("failed to discard pending speech");
+        }
+        ctx->current_turn_ended = true;
     }
 
     std::string text_chunk(std::string text) {
@@ -173,38 +205,100 @@ struct Duplex::Impl {
 };
 
 Duplex::Duplex(const Config &config) : Duplex(Model(config)) {}
-Duplex::Duplex(const Model &model) : impl_(std::make_unique<Impl>(*model.impl_)) {}
+Duplex::Duplex(const Model &model) : Duplex(model, {}) {}
+Duplex::Duplex(const Model &model, const SessionOptions &session)
+    : impl_(std::make_unique<Impl>(*model.impl_, session)) {}
 Duplex::~Duplex() = default;
 
 Unit Duplex::step(const float *pcm, std::size_t count,
                   const std::vector<std::uint8_t> &encoded_image) {
+    Input input;
+    if (!encoded_image.empty()) {
+        input.image_seq = impl_->next_seq;
+        input.image = encoded_image;
+    }
+    return submit(pcm, count, input);
+}
+
+Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
     auto &s = *impl_;
     auto *ctx = s.ctx.get();
-    if (count != 16000 || !finite_pcm(pcm, count)) {
-        throw std::runtime_error("Duplex input requires one second of finite 16 kHz mono PCM");
-    }
-    if (!encoded_image.empty() && (!ctx->ctx_vision || encoded_image.size() > 32 * 1024 * 1024)) {
-        throw std::runtime_error("Duplex image requires vision and at most 32 MiB");
+    if (s.failed) throw std::runtime_error("reopen failed duplex session");
+    if (count != 16000 || !finite_pcm(pcm, count))
+        throw std::invalid_argument("Duplex input requires one second of finite 16 kHz mono PCM");
+    if (input.seq != 0 && input.seq != s.next_seq)
+        throw std::invalid_argument("unexpected duplex sequence");
+    if (input.max_slices != -1 && (input.max_slices < 1 || input.max_slices > 9))
+        throw std::invalid_argument("expected 1 to 9 image slices");
+    if (!input.text.empty()) {
+        if (input.text.size() > 2048 || ctx->input_event_start < 0 || ctx->input_event_end < 0 ||
+            ctx->standalone_start < 0 || ctx->standalone_end < 0)
+            throw std::invalid_argument("typed input too long or event tokens unavailable");
+        if (!valid_input_text(input.text))
+            throw std::invalid_argument("invalid UTF-8 or NUL in typed input");
     }
 
     const auto start = Clock::now();
     const auto before = performance(ctx->ctx_llama);
     OmniDuplexFrame frame;
+    frame.user_seq = s.next_seq;
     frame.pcm = std::make_shared<std::vector<float>>(pcm, pcm + count);
-    if (!encoded_image.empty()) {
-        frame.image_bytes = std::make_shared<std::vector<std::uint8_t>>(encoded_image);
+    Unit out;
+    if (!input.image_seq && !input.image.empty())
+        throw std::invalid_argument("picture requires a target sequence");
+    if (input.image_seq) {
+        if (*input.image_seq < frame.user_seq) out.picture = Picture::late;
+        else if (*input.image_seq > frame.user_seq) out.picture = Picture::future;
+        else if (input.image.empty()) out.picture = Picture::missing;
+        else if (!ctx->ctx_vision) out.picture = Picture::disabled;
+        else {
+            auto picture = std::shared_ptr<vision_image_u8>(vision_image_u8_init(), vision_image_u8_free);
+            if (!picture || input.image.size() > 32*1024*1024 ||
+                !vision_image_load_from_bytes(input.image.data(), input.image.size(), picture.get()) ||
+                picture->nx <= 0 || picture->ny <= 0 ||
+                picture->buf.size() != 3ULL * picture->nx * picture->ny) {
+                out.picture = Picture::invalid;
+            } else {
+                frame.decoded_image = std::move(picture);
+                frame.max_slice_nums = input.max_slices;
+                out.picture = Picture::accepted;
+            }
+        }
     }
+    // Both flags live on the context. Mutate them only between completed
+    // frames. A timeout may leave a worker running, so never reuse that context.
+    const bool was_speaking = !ctx->current_turn_ended;
+    s.failed = true;
+    if (input.interrupt && was_speaking) s.interrupt();
+    if (s.tools.enabled()) {
+        s.tools.begin(frame.user_seq, input.text);
+    } else {
+        ctx->live_user_text = input.text;
+    }
+    ctx->live_listen_only = input.listen_only || input.interrupt;
     const auto id = omni_duplex_push_frame(ctx, frame);
     OmniDuplexFrameResult result;
-    if (id <= 0 || !omni_duplex_wait_next_frame(ctx, &result, wait_ms) ||
-        !result.ok || result.frame_id != id) {
-        throw std::runtime_error("MiniCPM-o inference failed for unit " + std::to_string(id));
+    if (id <= 0 || !omni_duplex_wait_next_frame(ctx, &result, wait_ms))
+        throw std::runtime_error("MiniCPM-o inference timed out or submission failed");
+    ctx->live_user_text.clear();
+    if (!result.ok || result.frame_id != id || result.user_seq != frame.user_seq) {
+        const auto *reason = ctx->llm_fail_reason.load();
+        throw std::runtime_error("MiniCPM-o unit " + std::to_string(id) +
+                                 " failed: " + (reason ? reason : "failed or mismatched result"));
     }
+    if (s.tools.enabled()) out.calls = s.tools.finish(id);
+    ctx->live_listen_only = false;
+    if ((input.listen_only || input.interrupt) && (result.is_speak || !out.calls.empty() || !result.text.empty()))
+        throw std::runtime_error("unexpected output while observing");
+    out.frame_id = id;
+    out.seq = s.next_seq++;
+    out.turn_ended = (result.is_speak || was_speaking) && ctx->current_turn_ended;
     const auto after = performance(ctx->ctx_llama);
-    Unit out;
     out.speak = result.is_speak;
     out.text = s.text_chunk(std::move(result.text));
-    out.n_past = result.n_past_after;
+    out.n_past = s.tools.enabled() ? ctx->n_past : result.n_past_after;
+    out.context_tokens = out.n_past - ctx->kv_dropped_pos;
+    for (const auto &entry : ctx->kv_extra_cells) out.context_tokens += entry.second;
     out.prefill_tokens = after.n_p_eval - before.n_p_eval;
     out.prefill_ms = after.t_p_eval_ms - before.t_p_eval_ms;
     out.generated_tokens = after.n_eval - before.n_eval;
@@ -212,6 +306,12 @@ Unit Duplex::step(const float *pcm, std::size_t count,
     out.decision_ms = result.ms_total;
     out.tts_input_tokens = static_cast<int>(ctx->duplex_unit_gen_tokens.size());
 
+    if (ctx->live_text_output) {
+        out.final = out.turn_ended;
+        out.total_ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+        s.failed = false;
+        return out;
+    }
     std::unique_lock<std::mutex> lock(s.mutex);
     if (!s.ready.wait_until(lock, start + std::chrono::milliseconds(wait_ms),
                             [&s] { return s.audio_id != 0; }) ||
@@ -221,11 +321,21 @@ Unit Duplex::step(const float *pcm, std::size_t count,
     out.pcm = std::move(s.audio);
     out.final = s.final;
     s.audio_id = 0;
+    s.failed = false;
     out.total_ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
     return out;
 }
 
+bool Duplex::add_tool_output(const std::string &call_id, const std::string &output, std::string &error) {
+    if (impl_->failed || !impl_->tools.enabled()) {
+        error = "no active tool session";
+        return false;
+    }
+    return impl_->tools.result(call_id, output, error);
+}
+
 bool Duplex::cut_reply() {
+    if (impl_->tools.enabled()) return false;
     impl_->partial_utf8.clear();
     return omni_duplex_cut_reply(impl_->ctx.get());
 }

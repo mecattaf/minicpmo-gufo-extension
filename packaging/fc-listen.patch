@@ -1,0 +1,67 @@
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -13331,7 +13331,10 @@
+         if (!ctx_omni->fc_protocol_error.empty()) return false;
+ 
+         llama_token id = -1;
+-        if (!fc_next_token(ctx_omni, params, id, "ai_spoken_slot")) {
++        if (ctx_omni->live_listen_only) {
++            id = omni::fc::token_id(ctx_omni->fc_token_ids, omni::fc::Sym::Listen);
++            if (id < 0) return false;
++        } else if (!fc_next_token(ctx_omni, params, id, "ai_spoken_slot")) {
+             return false;
+         }
+         sampled.push_back(id);
+@@ -13407,7 +13410,17 @@
+     }
+     turn_eos = turn_eos || turn_eos_added;
+ 
+-    if (turn_eos) {
++    if (ctx_omni->live_listen_only) {
++        // A forced LISTEN can interrupt an open turn. Use the existing
++        // unfinished-turn transition for this token only, never for sampling.
++        auto & fsm = *ctx_omni->fc_fsm;
++        const bool previous = fsm.tolerate_listen_during_open_turn();
++        fsm.set_tolerate_listen_during_open_turn(true);
++        const bool ok = fc_sync_history(ctx_omni);
++        fsm.set_tolerate_listen_during_open_turn(previous);
++        if (!ok) return false;
++        ctx_omni->current_turn_ended = true;
++    } else if (turn_eos) {
+         ctx_omni->current_turn_ended = true;
+     } else if (is_speaking) {
+         ctx_omni->current_turn_ended = false;
+@@ -13670,6 +13683,19 @@
+         }
+         if (!ctx_omni->fc_protocol_error.empty()) {
+             return false;
++        }
++        if (ctx_omni->live_listen_only) {
++            // Observe inputs but sample no private tokens. Preserve any
++            // unfinished stream for a later non-quiet unit.
++            using omni::fc::Sym;
++            const auto opts = ctx_omni->fc_fsm->options();
++            const auto stop = opts.model_has(Sym::NoAction) ? Sym::NoAction :
++                              opts.model_has(Sym::NonSpokenEos) ? Sym::NonSpokenEos :
++                              Sym::NonSpokenBudgetReached;
++            if (!opts.all_has(stop) || !fc_feed_framework_token(ctx_omni, params, stop)) return false;
++            close_reason = stop == Sym::NoAction ? "no_action" :
++                           stop == Sym::NonSpokenEos ? "eos" : "budget_reached";
++            break;
+         }
+         // Infrastructure guard for budget=-1 (unlimited) sessions.
+         if (used >= 4096) {
+--- a/tools/omni/omni_fc_protocol.cpp
++++ b/tools/omni/omni_fc_protocol.cpp
+@@ -269,7 +269,10 @@
+         case Phase::NonSpoken:
+             opts.track = Track::NonSpoken;
+             build_non_spoken_options(opts);
+-            if (state_.ns.n_decode >= 1) {
++            // The host may defer a carried stream without sampling another
++            // payload token. Keep fresh slots and model choices unchanged.
++            if (state_.ns.n_decode >= 1 ||
++                (state_.ns.first && state_.ns.open_stream != NonSpokenStream::None)) {
+                 opts.add_framework(Sym::NonSpokenBudgetReached);
+             }
+             return opts;

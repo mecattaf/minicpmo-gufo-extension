@@ -1,180 +1,3 @@
---- a/src/ext/asr.hpp
-+++ b/src/ext/asr.hpp
-@@ -205,6 +205,14 @@
-     std::function<bool()> cancelled;
-   };
-   virtual ~VoiceConversation() = default;
-+  /// nullopt keeps client or VAD turn boundaries. For continuous duplex,
-+  /// AppendAudio consumes all input including silence, with no CommitAudio.
-+  /// Return true after an append to send a reply immediately through Respond,
-+  /// false to keep listening. Remain in the chosen mode for the session.
-+  [[nodiscard]] virtual std::optional<bool> duplex_reply_ready()
-+      const noexcept {
-+    return std::nullopt;
-+  }
-   /// Applies to the next turn; instructions and tools rebuild the context.
-   virtual bool Configure(const Settings& settings, std::string* error) = 0;
-   /// Mono samples at the input rate of the conversation; the first append
---- a/src/protocol/realtime_voice/src/session.rs
-+++ b/src/protocol/realtime_voice/src/session.rs
-@@ -125,6 +125,11 @@
- 
- pub trait Host {
-     fn send_event(&mut self, json: &str) -> bool;
-+    /// None for turn-based conversations. A continuous provider reports
-+    /// whether the last append produced output ready for Respond.
-+    fn duplex_reply_ready(&self) -> Option<bool> {
-+        None
-+    }
-     fn configure(&mut self, settings: &Settings) -> Result<(), String>;
-     fn on_vad_settings(&mut self, vad: Option<VadSettings>);
-     /// `record`: the host keeps the turn's audio for `transcribe_turn`.
-@@ -772,6 +777,18 @@
-             .as_object()
-             .ok_or_else(|| DispatchError::Protocol("event must be an object".to_string()))?;
-         let kind = member_str(obj, "type");
-+        let duplex = host.duplex_reply_ready().is_some();
-+        if duplex
-+            && matches!(
-+                kind,
-+                "input_audio_buffer.commit" | "response.create" | "conversation.item.create"
-+            )
-+        {
-+            return Err(DispatchError::Protocol(
-+                "continuous duplex takes input_audio_buffer.append and responds automatically"
-+                    .to_string(),
-+            ));
-+        }
-         match kind {
-             "session.update" => {
-                 check_members(obj, &["type", "event_id", "session"], "event")?;
-@@ -912,6 +929,12 @@
-                         set_member(next_obj, name, value.clone());
-                     }
-                 }
-+                if duplex && (vad.is_some() || transcription.is_some()) {
-+                    return Err(DispatchError::Protocol(
-+                        "continuous duplex requires null turn_detection and transcription"
-+                            .to_string(),
-+                    ));
-+                }
-                 if settings.reasoning && settings.audio_output {
-                     return Err(DispatchError::Protocol(
-                         "reasoning applies to text output_modalities".to_string(),
-@@ -1037,6 +1060,16 @@
-                 check_members(obj, &["type", "event_id", "audio"], "event")?;
-                 let pcm = decode_audio_pcm(obj.get("audio"))?;
-                 self.append_pcm(state, &pcm, audio_open, host)?;
-+                if duplex {
-+                    // There is no uncommitted turn. The provider owns any
-+                    // partial unit and retains it across response boundaries.
-+                    state.turn_samples = 0;
-+                    if host.duplex_reply_ready() == Some(true) {
-+                        let settings = state.settings.clone();
-+                        self.begin_response(state, settings, None);
-+                        return Ok(true);
-+                    }
-+                }
-                 Ok(false)
-             }
-             "input_audio_buffer.clear" => {
-@@ -2061,9 +2094,14 @@
-         delete_fails: bool,
-         recorded_bytes: usize,
-         no_response_options: bool,
-+        duplex_ready: Option<bool>,
-     }
- 
-     impl Host for FakeHost {
-+        fn duplex_reply_ready(&self) -> Option<bool> {
-+            self.duplex_ready
-+        }
-+
-         fn send_event(&mut self, json: &str) -> bool {
-             self.events.push(json.to_string());
-             true
-@@ -2146,6 +2184,8 @@
-             encode_base64(&vec![1u8; bytes])
-         )
-     }
-+
-+    mod duplex;
- 
-     // Open WebUI 0.13 voice calls: input transcription, a voice, server turn
-     // detection that waits for response.create, and deletion of rejected
---- a/src/serving/audio/cpp/asr_service.cpp
-+++ b/src/serving/audio/cpp/asr_service.cpp
-@@ -1,6 +1,7 @@
- #include "src/serving/audio/cpp/asr_service.hpp"
- 
- #include <memory>
-+#include <optional>
- #include <span>
- #include <stdexcept>
- #include <string_view>
-@@ -86,6 +87,9 @@
-     return inner_->ClearAudio(error);
-   }
-   bool audio_open() const override { return inner_->audio_open(); }
-+  std::optional<bool> duplex_reply_ready() const noexcept override {
-+    return inner_->duplex_reply_ready();
-+  }
-   bool AddUserText(std::string_view text, std::string* error) override {
-     return inner_->AddUserText(text, error);
-   }
---- a/src/serving/audio/cpp/voice_websocket.cpp
-+++ b/src/serving/audio/cpp/voice_websocket.cpp
-@@ -248,6 +248,12 @@
-                 });
-           },
-       .respond = Respond,
-+      .duplex_reply_ready =
-+          [](void* context, bool* ready) noexcept {
-+            const auto state = Of(context).conversation->duplex_reply_ready();
-+            *ready = state.value_or(false);
-+            return state.has_value();
-+          },
-   };
- }
- 
---- a/src/serving/audio/src/voice_socket.rs
-+++ b/src/serving/audio/src/voice_socket.rs
-@@ -164,6 +164,8 @@
-             sink: *const GufoAudioSink,
-         ) -> GufoAudioCall,
-     >,
-+    pub duplex_reply_ready:
-+        Option<unsafe extern "C" fn(context: *mut c_void, ready: *mut bool) -> bool>,
- }
- 
- fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-@@ -633,6 +635,14 @@
-         self.shared.send(json)
-     }
- 
-+    fn duplex_reply_ready(&self) -> Option<bool> {
-+        let check = self.model.0.duplex_reply_ready?;
-+        let mut ready = false;
-+        // SAFETY: as `Model` says; the output lives through this call.
-+        let duplex = unsafe { check(self.model.0.context, &raw mut ready) };
-+        duplex.then_some(ready)
-+    }
-+
-     fn configure(&mut self, settings: &Settings) -> Result<(), String> {
-         let model = self.model;
-         if !settings.voice.is_empty() {
---- a/src/serving/audio/include/gufo/audio.h
-+++ b/src/serving/audio/include/gufo/audio.h
-@@ -318,6 +318,9 @@
-                            const GufoAudioConversationSettings* settings,
-                            const GufoAudioReplyEvents* events,
-                            GufoAudioReply* reply, const GufoAudioSink* sink);
-+  /* Returns true for provider-driven duplex. In that case ready receives
-+   * whether the most recent append produced a reply. */
-+  bool (*duplex_reply_ready)(void* context, bool* ready);
- } GufoAudioConversation;
- 
- typedef enum GufoAudioInput {
 --- /dev/null
 +++ b/include/gufo/ext/changes/0.3/voice-continuous-duplex.md
 @@ -0,0 +1,13 @@
@@ -192,8 +15,156 @@
 +with provider-driven timing. The client can clear partial input and cancel
 +an active response. Providers must be rebuilt against the new header.
 --- /dev/null
++++ b/include/gufo/ext/changes/0.3/voice-duplex-units.md
+@@ -0,0 +1,40 @@
++# Fixed-size continuous voice units
++
++Providers can opt into annotation and completion events by returning a
++nonzero duplex_unit_samples() in continuous mode. Rebuild all providers
++against the new VoiceConversation surface. Legacy turn-based and continuous
++providers retain their existing wire behavior.
++
++The session advertises duplex.unit_samples and duplex.annotations. Send one
++optional input_audio_buffer.annotate before the current unit finishes.
++sample_start counts accepted 24 kHz samples from zero. The first unprocessed
++unit alone is eligible. A clear discards the partial unit and its annotation.
++The cleared event reports the new sample_start after the discarded samples.
++Each append may contain at most one unit and can cross a unit boundary.
++
++Optional fields include event_id, capture_ms (nonnegative integer), text
++(up to 2048 UTF-8 bytes), listen_only and interrupt (booleans), image_id (up to 64 bytes)
++and image (base64, up to 2 MiB decoded, requires image_id). The provider
++checks image format and pixel limits. An image_id alone reports a missing
++picture. A user conversation.item.create with input_text targets the open
++unit by arrival order and uses its one annotation slot.
++
++input_audio_buffer.annotated confirms staging. input_audio_buffer.processed
++reports completion before any reply, even for silence. Both report
++sample_start, listen_only, text_accepted, interrupt and any client_event_id, capture_ms
++and image_id. Completion adds exclusive sample_end, seq, frame_id, turn_id,
++decision (listen or speak), turn_end, image_status, decision_ms, total_ms
++and context_tokens. These are model observations. Actual playback remains
++the client's responsibility.
++
++Providers that support asynchronous tools can return a ToolCall with a
++unique nonempty call_id of up to 64 bytes even on a listening unit. Publish
++it through Respond. The session accepts up to 64 outstanding calls. A
++conversation.item.create of type function_call_output passes a matching
++result of up to 64 KiB to AddToolOutput exactly once on success. A provider
++must also reject repeated or unknown IDs. Tool execution stays with clients.
++
++interrupt requests that the provider discard pending generation and retain
++the user's inputs. It implies listen_only for the current unit. Setting
++listen_only to false in the same event is an error. Both flags default to
++false. The client controls playback and cancellation of external tasks.
+--- a/src/ext/asr.hpp
++++ b/src/ext/asr.hpp
+@@ -187,6 +187,8 @@
+   struct ToolCall {
+     std::string name;
+     std::string arguments;  ///< JSON object
++    /// Optional provider ID for a duplex call with an asynchronous result.
++    std::string call_id{};
+   };
+   struct Reply {
+     std::string reasoning, text;
+@@ -205,6 +207,14 @@
+     std::function<bool()> cancelled;
+   };
+   virtual ~VoiceConversation() = default;
++  /// nullopt keeps client or VAD turn boundaries. For continuous duplex,
++  /// AppendAudio consumes all input including silence, with no CommitAudio.
++  /// Return true after an append to send a reply immediately through Respond,
++  /// false to keep listening. Remain in the chosen mode for the session.
++  [[nodiscard]] virtual std::optional<bool> duplex_reply_ready()
++      const noexcept {
++    return std::nullopt;
++  }
+   /// Applies to the next turn; instructions and tools rebuild the context.
+   virtual bool Configure(const Settings& settings, std::string* error) = 0;
+   /// Mono samples at the input rate of the conversation; the first append
+@@ -238,6 +248,43 @@
+     *error = "this conversation cannot delete items";
+     return false;
+   }
++  /// Optional fixed-size duplex units. Zero retains the original protocol.
++  /// A nonzero size is constant for the session, in wire-rate mono samples.
++  virtual std::size_t duplex_unit_samples() const noexcept { return 0; }
++  struct Annotation {
++    std::uint64_t sample_start{};
++    std::string text, image_id;
++    std::vector<std::uint8_t> image;
++    bool listen_only{};
++    /// Discard pending generation while retaining user input. Implies
++    /// listen_only. Does not stop client playback or cancel a tool.
++    bool interrupt{};
++  };
++  /// Stage once for the current incomplete unit. Copy any retained data.
++  /// ClearAudio discards it along with that unit's partial audio.
++  virtual bool Annotate(const Annotation&, std::string* error) {
++    *error = "this conversation cannot annotate audio";
++    return false;
++  }
++  struct Processed {
++    std::int64_t seq{}, frame_id{}, turn_id{};
++    bool speak{}, turn_end{};
++    /// none, accepted, missing, invalid, disabled, late or future.
++    std::string image_status{"none"};
++    double decision_ms{}, total_ms{};
++    std::int64_t context_tokens{};
++  };
++  /// Return metadata after each completed unit, even during silence.
++  virtual std::optional<Processed> processed_unit() const {
++    return std::nullopt;
++  }
++  /// Submit one result to a duplex provider, which must reject unknown or
++  /// repeated IDs. The provider may receive results out of order.
++  virtual bool AddToolOutput(std::string_view, std::string_view,
++                             std::string* error) {
++    *error = "this conversation cannot accept asynchronous tool outputs";
++    return false;
++  }
+ };
+ 
+ /// Abstract capability runner for speech recognition models.
+--- /dev/null
++++ b/src/protocol/realtime_voice/src/session/base64.rs
+@@ -0,0 +1,32 @@
++/// Strict canonical base64 of an even number of bytes, at most `limit`.
++pub(crate) fn decode_pcm16(text: &str, limit: usize) -> Option<Vec<u8>> {
++    decode_base64(text, limit).filter(|pcm| pcm.len().is_multiple_of(2))
++}
++
++pub(super) fn decode_base64(text: &str, limit: usize) -> Option<Vec<u8>> {
++    let bytes = text.as_bytes();
++    if !bytes.len().is_multiple_of(4) || bytes.len() / 4 > limit.div_ceil(3) {
++        return None;
++    }
++    let cap = gufo_base64::decoded_capacity(bytes.len());
++    let mut out = Vec::new();
++    out.try_reserve_exact(cap).ok()?;
++    out.resize(cap, 0);
++    let written = gufo_base64::decode(bytes, true, limit, &mut out).ok()?;
++    out.truncate(written);
++    Some(out)
++}
++
++#[cfg(test)]
++pub(super) fn encode_base64(bytes: &[u8]) -> String {
++    let Some(len) = gufo_base64::encoded_len(bytes.len()) else {
++        return String::new();
++    };
++    let mut out = Vec::new();
++    if out.try_reserve_exact(len).is_err() {
++        return String::new();
++    }
++    out.resize(len, 0);
++    gufo_base64::encode(bytes, &mut out);
++    String::from_utf8(out).expect("base64 is valid UTF-8")
++}
+--- /dev/null
 +++ b/src/protocol/realtime_voice/src/session/tests/duplex.rs
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,406 @@
 +use super::*;
 +
 +#[test]
@@ -262,3 +233,1273 @@
 +    assert_eq!(host.audio_bytes, 14400);
 +    assert_eq!(session.state.lock().unwrap().turn_samples, 0);
 +}
++
++#[derive(Default)]
++pub(super) struct Probe {
++    pub(super) samples: usize,
++    annotations: Vec<u64>,
++    pub(super) latest: Annotation,
++    seq: i64,
++    tool_result: Option<String>,
++}
++
++impl Probe {
++    pub(super) fn annotate(&mut self, input: &Annotation) -> Result<(), String> {
++        if input.text == "reject" {
++            return Err("rejected".into());
++        }
++        self.annotations.push(input.sample_start);
++        self.latest = input.clone();
++        Ok(())
++    }
++    pub(super) fn processed(&mut self) -> Result<Processed, String> {
++        self.seq += 1;
++        let input = std::mem::take(&mut self.latest);
++        Ok(Processed {
++            seq: self.seq,
++            frame_id: self.seq + 4,
++            turn_id: 2,
++            speak: self.seq % 2 == 0,
++            turn_end: self.seq % 2 == 0,
++            image_status: match (input.image_id.is_empty(), input.image.is_empty()) {
++                (true, _) => "none",
++                (false, true) => "missing",
++                (false, false) => "accepted",
++            },
++            decision_ms: 20.5,
++            total_ms: 32.0,
++            context_tokens: 144,
++        })
++    }
++    pub(super) fn tool_output(&mut self, id: &str, output: &str) -> Result<(), String> {
++        if id != "tc_1" || self.tool_result.is_some() {
++            return Err("unknown tool call".into());
++        }
++        self.tool_result = Some(output.into());
++        Ok(())
++    }
++}
++
++fn fixed_units() -> (Session, FakeHost) {
++    let session = Session::new("live".into(), "voice".into());
++    let mut host = FakeHost { duplex_ready: Some(false), ..FakeHost::default() };
++    host.units.samples = 24_000;
++    session.configure_duplex(&host);
++    assert!(session.session_created().contains(r#""unit_samples":24000"#));
++    (session, host)
++}
++
++fn dispatch(session: &Session, host: &mut FakeHost, raw: &str) -> bool {
++    assert_eq!(session.classify_client_event(raw.as_bytes(), false, false), ClientDecision::Queue);
++    session
++        .handle_client_event(raw.as_bytes(), !host.audio_bytes.is_multiple_of(48_000), host)
++        .unwrap()
++}
++
++#[test]
++fn silent_completion_precedes_the_next_reply_and_retains_the_suffix() {
++    let (session, mut host) = fixed_units();
++    assert!(!dispatch(&session, &mut host, &append_event(4_800)));
++    let annotation = r#"{"type":"input_audio_buffer.annotate","sample_start":0,"capture_ms":18,"event_id":"client","listen_only":true,"text":"private detail","image_id":"picture","image":"AAEC"}"#;
++    assert!(!dispatch(&session, &mut host, annotation));
++    assert_eq!(event_types(&host), ["input_audio_buffer.annotated"]);
++    assert_eq!(host.units.latest.image, [0, 1, 2]);
++    assert_eq!(host.units.latest.text, "private detail");
++    assert!(host.units.latest.listen_only);
++    assert!(!dispatch(&session, &mut host, &append_event(48_000)));
++    assert_eq!(
++        event_types(&host),
++        ["input_audio_buffer.annotated", "input_audio_buffer.processed"]
++    );
++    for event in &host.events {
++        for field in [
++            r#""sample_start":0"#,
++            r#""capture_ms":18"#,
++            r#""client_event_id":"client""#,
++            r#""listen_only":true"#,
++            r#""text_accepted":true"#,
++            r#""image_id":"picture""#,
++        ] {
++            assert!(event.contains(field), "{field} in {event}");
++        }
++        assert!(!event.contains("private detail"));
++        assert!(!event.contains("AAEC"));
++    }
++    for field in [
++        r#""sample_end":24000"#,
++        r#""seq":1"#,
++        r#""frame_id":5"#,
++        r#""decision":"listen""#,
++        r#""image_status":"accepted""#,
++        r#""turn_end":false"#,
++    ] {
++        assert!(host.events[1].contains(field));
++    }
++    host.duplex_ready = Some(true);
++    assert!(dispatch(&session, &mut host, &append_event(43_200)));
++    session.response_start(&mut |event| host.send_event(event)).unwrap();
++    assert_eq!(event_type(&host.events[2]), "input_audio_buffer.processed");
++    assert_eq!(event_type(&host.events[3]), "response.created");
++    let next = &host.events[2];
++    for field in [
++        r#""sample_start":24000"#,
++        r#""sample_end":48000"#,
++        r#""seq":2"#,
++        r#""decision":"speak""#,
++        r#""text_accepted":false"#,
++        r#""listen_only":false"#,
++        r#""turn_end":true"#,
++    ] {
++        assert!(next.contains(field));
++    }
++    assert!(!next.contains("picture"));
++    assert!(!next.contains("client_event_id"));
++    assert_eq!(host.units.annotations, [0]);
++}
++
++#[test]
++fn rejects_stale_future_duplicate_and_invalid_annotations_without_retiming() {
++    let (session, mut host) = fixed_units();
++    assert!(!dispatch(&session, &mut host, &append_event(48_000)));
++    for fields in [
++        r#""sample_start":0"#,
++        r#""sample_start":48000"#,
++        r#""sample_start":-1"#,
++        r#""sample_start":1.5"#,
++        r#""sample_start":"24000""#,
++        r#""sample_start":24000,"listen_only":1"#,
++        r#""sample_start":24000,"capture_ms":-2"#,
++        r#""sample_start":24000,"image_id":"pic","image":"AA=?" "#,
++        r#""sample_start":24000,"image":"AAEC""#,
++        r#""sample_start":24000,"image_id":0"#,
++        r#""sample_start":24000,"text":"reject""#,
++        r#""sample_start":24000,"typo":"lost""#,
++        r#""sample_start":24000,"text":"""#,
++        r#""sample_start":24000,"text":null"#,
++        &format!(r#""sample_start":24000,"text":"{}""#, "a".repeat(2049)),
++    ] {
++        let raw = format!(r#"{{"type":"input_audio_buffer.annotate","event_id":"corr",{fields}}}"#);
++        assert!(!dispatch(&session, &mut host, &raw));
++        let error = host.events.last().unwrap();
++        assert_eq!(event_type(error), "error", "{raw}");
++        assert!(error.contains(r#""event_id":"corr""#));
++    }
++    assert!(host.units.annotations.is_empty());
++    let valid =
++        r#"{"type":"input_audio_buffer.annotate","sample_start":24000,"image_id":"missing"}"#;
++    assert!(!dispatch(&session, &mut host, valid));
++    assert!(!dispatch(&session, &mut host, valid));
++    assert!(host.events.last().unwrap().contains("duplicate"));
++    assert_eq!(host.units.annotations, [24_000]);
++    assert!(!dispatch(&session, &mut host, &append_event(48_002)));
++    assert_eq!(host.audio_bytes, 48_000);
++    assert!(!dispatch(&session, &mut host, &append_event(48_000)));
++    assert!(host.events.last().unwrap().contains(r#""image_id":"missing""#));
++    assert!(host.events.last().unwrap().contains(r#""image_status":"missing""#));
++}
++
++#[test]
++fn standard_text_targets_partial_unit_and_clear_discards_staging() {
++    let (session, mut host) = fixed_units();
++    let message = r#"{"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"circle"}]}}"#;
++    assert!(!dispatch(&session, &mut host, &append_event(4800)));
++    assert!(!dispatch(&session, &mut host, message));
++    assert_eq!(event_types(&host), ["input_audio_buffer.annotated", "conversation.item.created"]);
++    assert!(host.user_texts.is_empty());
++    assert_eq!(host.units.latest.text, "circle");
++    assert!(!dispatch(&session, &mut host, r#"{"type":"input_audio_buffer.clear"}"#));
++    assert!(host.events[2].contains(r#""sample_start":2400"#));
++    assert!(!dispatch(&session, &mut host, &append_event(48_000)));
++    assert!(host.events[3].contains(r#""sample_end":26400"#));
++    assert!(host.events[3].contains(r#""text_accepted":false"#));
++    assert!(!dispatch(&session, &mut host, message));
++    assert_eq!(host.units.annotations, [0, 26_400]);
++}
++
++#[test]
++fn legacy_sessions_never_advertise_or_accept_annotations() {
++    for mode in [None, Some(false)] {
++        let session = Session::new("old".into(), "voice".into());
++        let mut host = FakeHost { duplex_ready: mode, ..FakeHost::default() };
++        session.configure_duplex(&host);
++        assert!(!session.session_created().contains("duplex"));
++        assert!(!dispatch(
++            &session,
++            &mut host,
++            r#"{"type":"input_audio_buffer.annotate","sample_start":0}"#
++        ));
++        assert_eq!(event_types(&host), ["error"]);
++        assert!(host.units.annotations.is_empty());
++    }
++}
++
++#[test]
++fn silent_tool_calls_allow_one_correlated_result_during_the_next_partial_unit() {
++    let (session, mut host) = fixed_units();
++    let setup = r#"{"type":"session.update","session":{"output_modalities":["text"],"tools":[{"type":"function","name":"lookup","parameters":{"type":"object"}}]}}"#;
++    assert!(!dispatch(&session, &mut host, setup));
++    assert!(!host.configured[0].audio_output);
++    let output = r#"{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"tc_1","output":"42"}}"#;
++    assert!(!dispatch(&session, &mut host, output));
++    assert!(host.units.tool_result.is_none());
++    host.events.clear();
++    host.duplex_ready = Some(true);
++    assert!(dispatch(&session, &mut host, &append_event(48_000)));
++    let mut send = |event: &str| host.send_event(event);
++    session.response_start(&mut send).unwrap();
++    session
++        .response_finish(
++            &ResponseOutcome {
++                ok: true,
++                cancelled: false,
++                incomplete: false,
++                input_tokens: 0,
++                output_tokens: 1,
++                calls: vec![FunctionCall {
++                    name: "lookup".into(),
++                    arguments: "{}".into(),
++                    call_id: "tc_1".into(),
++                }],
++                failure: String::new(),
++            },
++            &mut send,
++        )
++        .unwrap();
++    assert_eq!(
++        event_types(&host),
++        [
++            "input_audio_buffer.processed",
++            "response.created",
++            "response.output_item.added",
++            "response.function_call_arguments.done",
++            "response.output_item.done",
++            "response.done",
++        ]
++    );
++    assert!(host.events[0].contains(r#""decision":"listen""#));
++    assert!(host.events[3].contains(r#""call_id":"tc_1""#));
++    host.duplex_ready = Some(false);
++    host.events.clear();
++    assert!(!dispatch(&session, &mut host, &append_event(4_800)));
++    assert!(!dispatch(&session, &mut host, &output.replace("tc_1", "unknown")));
++    assert!(!dispatch(&session, &mut host, output));
++    assert!(!dispatch(&session, &mut host, output));
++    assert_eq!(event_types(&host), ["error", "conversation.item.created", "error"]);
++    assert_eq!(host.units.tool_result.as_deref(), Some("42"));
++    assert!(host.tool_outputs.is_empty());
++    assert_eq!(host.committed_calls, 0);
++}
++
++#[test]
++fn cancelled_and_invalid_calls_never_reach_the_client() {
++    for (name, arguments, cancelled, status) in [
++        ("lookup", "{}", true, "cancelled"),
++        ("lookup", "[]", false, "failed"),
++        ("unknown", "{}", false, "failed"),
++    ] {
++        let (session, mut host) = fixed_units();
++        assert!(!dispatch(
++            &session,
++            &mut host,
++            r#"{"type":"session.update","session":{"tools":[{"type":"function","name":"lookup"}]}}"#
++        ));
++        host.duplex_ready = Some(true);
++        assert!(dispatch(&session, &mut host, &append_event(48_000)));
++        host.events.clear();
++        let mut send = |event: &str| host.send_event(event);
++        session.response_start(&mut send).unwrap();
++        session
++            .response_finish(
++                &ResponseOutcome {
++                    ok: true,
++                    cancelled,
++                    incomplete: false,
++                    input_tokens: 0,
++                    output_tokens: 1,
++                    calls: vec![FunctionCall {
++                        name: name.into(),
++                        arguments: arguments.into(),
++                        call_id: "tc_1".into(),
++                    }],
++                    failure: String::new(),
++                },
++                &mut send,
++            )
++            .unwrap();
++        assert_eq!(event_types(&host), ["response.created", "response.done"]);
++        assert!(host.events[1].contains(status));
++        assert!(!host.events[1].contains("tc_1"));
++        assert!(!dispatch(
++            &session,
++            &mut host,
++            r#"{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"tc_1","output":"42"}}"#
++        ));
++        assert!(host.units.tool_result.is_none());
++    }
++}
++
++#[test]
++fn interrupt_forces_quiet_for_one_unit_and_preserves_input() {
++    let (session, mut host) = fixed_units();
++    assert!(!dispatch(&session, &mut host, &append_event(4_800)));
++    for flags in [r#""interrupt":1"#, r#""interrupt":true,"listen_only":false"#] {
++        let raw = format!(r#"{{"type":"input_audio_buffer.annotate","sample_start":0,{flags}}}"#);
++        assert!(!dispatch(&session, &mut host, &raw));
++        assert_eq!(event_type(host.events.last().unwrap()), "error");
++    }
++    assert!(host.units.annotations.is_empty());
++    host.events.clear();
++    assert!(!dispatch(
++        &session,
++        &mut host,
++        r#"{"type":"input_audio_buffer.annotate","sample_start":0,"interrupt":true,"text":"Correction"}"#
++    ));
++    assert!(host.units.latest.interrupt && host.units.latest.listen_only);
++    assert_eq!(host.units.latest.text, "Correction");
++    assert!(!dispatch(&session, &mut host, &append_event(43_200)));
++    assert_eq!(
++        event_types(&host),
++        ["input_audio_buffer.annotated", "input_audio_buffer.processed"]
++    );
++    for event in &host.events {
++        assert!(event.contains(r#""listen_only":true"#));
++        assert!(event.contains(r#""interrupt":true"#));
++    }
++    assert!(!dispatch(&session, &mut host, &append_event(48_000)));
++    assert!(host.events[2].contains(r#""interrupt":false"#));
++    assert!(host.events[2].contains(r#""listen_only":false"#));
++    assert_eq!(host.audio_bytes, 96_000);
++    assert_eq!(host.cleared_calls, 0);
++}
+--- /dev/null
++++ b/src/protocol/realtime_voice/src/session/units.rs
+@@ -0,0 +1,296 @@
++//! Optional fixed-size duplex units. Only accepted audio advances the clock.
++
++use super::*;
++
++const IMAGE_LIMIT: usize = 2 << 20;
++const TEXT_LIMIT: usize = 2048;
++
++#[derive(Debug, Default, Clone, PartialEq, Eq)]
++pub struct Annotation {
++    pub sample_start: u64,
++    pub text: String,
++    pub image_id: String,
++    pub image: Vec<u8>,
++    pub listen_only: bool,
++    pub interrupt: bool,
++}
++
++#[derive(Debug)]
++pub struct Processed {
++    pub seq: i64,
++    pub frame_id: i64,
++    pub turn_id: i64,
++    pub speak: bool,
++    pub turn_end: bool,
++    pub image_status: &'static str,
++    pub decision_ms: f64,
++    pub total_ms: f64,
++    pub context_tokens: i64,
++}
++
++#[derive(Default)]
++pub(super) struct Units {
++    size: usize,
++    start: u64,
++    partial: usize,
++    /// Correlation fields only. Raw media and text stay out of receipts.
++    receipt: Option<Object>,
++    calls: Vec<String>,
++}
++
++impl Session {
++    /// Called once on opening a conversation, before session.created.
++    pub fn configure_duplex(&self, host: &dyn Host) {
++        if host.duplex_reply_ready().is_none() {
++            return;
++        }
++        let size = host.duplex_unit_samples();
++        if size == 0 || size > MAX_TURN_SAMPLES {
++            return;
++        }
++        let mut state = self.state.lock().expect("session lock");
++        state.units = Some(Units { size, ..Units::default() });
++        let mut capabilities = Object::new();
++        push_member(&mut capabilities, "unit_samples", num_i64(size as i64));
++        push_member(&mut capabilities, "annotations", Value::Bool(true));
++        if let Value::Object(config) = &mut state.config {
++            set_member(config, "duplex", Value::Object(capabilities));
++        }
++    }
++}
++
++fn unsigned(obj: &Object, key: &str) -> Result<u64, String> {
++    obj.get(key)
++        .and_then(Value::as_number)
++        .and_then(Number::token)
++        .and_then(|token| token.parse::<u64>().ok())
++        .filter(|v| *v <= 9_007_199_254_740_991)
++        .ok_or_else(|| format!("{key} must be a nonnegative safe integer"))
++}
++
++fn string<'a>(obj: &'a Object, key: &str, max: usize) -> Result<&'a str, String> {
++    obj.get(key)
++        .and_then(Value::as_str)
++        .filter(|s| !s.is_empty() && s.len() <= max && !s.contains('\0'))
++        .ok_or_else(|| format!("{key} must be a nonempty string of at most {max} bytes"))
++}
++
++fn receipt(start: u64) -> Object {
++    let mut fields = Object::new();
++    push_member(&mut fields, "sample_start", num_i64(start as i64));
++    push_member(&mut fields, "text_accepted", Value::Bool(false));
++    push_member(&mut fields, "listen_only", Value::Bool(false));
++    push_member(&mut fields, "interrupt", Value::Bool(false));
++    fields
++}
++
++impl Units {
++    pub(super) fn annotate(
++        &mut self,
++        obj: &Object,
++        content: Option<&[Value]>,
++        shared: &Shared,
++        host: &mut dyn Host,
++    ) -> Result<(), DispatchError> {
++        let mut unit = Annotation { sample_start: self.start, ..Annotation::default() };
++        let mut fields = receipt(self.start);
++        if obj.get("event_id").is_some() {
++            let id = string(obj, "event_id", 512)?;
++            push_member(&mut fields, "client_event_id", Value::String(id.into()));
++        }
++        if let Some(content) = content {
++            // Standard user input_text targets the open unit by wire order.
++            for part in content {
++                let p = check_object_members(part, &["type", "text"], "content part")?;
++                if member_str(p, "type") != "input_text" {
++                    return Err("continuous duplex items require input_text".to_string().into());
++                }
++                unit.text.push_str(string(p, "text", TEXT_LIMIT - unit.text.len())?);
++            }
++        } else {
++            check_members(
++                obj,
++                &[
++                    "type",
++                    "event_id",
++                    "sample_start",
++                    "capture_ms",
++                    "text",
++                    "image_id",
++                    "image",
++                    "listen_only",
++                    "interrupt",
++                ],
++                "event",
++            )?;
++            let start = unsigned(obj, "sample_start")?;
++            if start != self.start {
++                let kind = if start < self.start { "stale" } else { "future" };
++                return Err(format!("{kind} sample_start {start}, expected {}", self.start).into());
++            }
++            if obj.get("capture_ms").is_some() {
++                push_member(
++                    &mut fields,
++                    "capture_ms",
++                    num_i64(unsigned(obj, "capture_ms")? as i64),
++                );
++            }
++            if obj.get("text").is_some() {
++                unit.text = string(obj, "text", TEXT_LIMIT)?.into();
++            }
++            let flag = |name| {
++                obj.get(name)
++                    .map(|v| v.as_bool().ok_or_else(|| format!("{name} must be boolean")))
++                    .transpose()
++            };
++            unit.interrupt = flag("interrupt")?.unwrap_or(false);
++            unit.listen_only = flag("listen_only")?.unwrap_or(unit.interrupt);
++            if unit.interrupt && !unit.listen_only {
++                return Err("interrupt requires listen_only".to_string().into());
++            }
++            if obj.get("image_id").is_some() || obj.get("image").is_some() {
++                unit.image_id = string(obj, "image_id", MAX_NAME_BYTES)?.into();
++                push_member(&mut fields, "image_id", Value::String(unit.image_id.clone()));
++            }
++            if let Some(value) = obj.get("image") {
++                unit.image = value
++                    .as_str()
++                    .and_then(|v| decode_base64(v, IMAGE_LIMIT))
++                    .filter(|v| !v.is_empty())
++                    .ok_or_else(|| {
++                        "image must be nonempty canonical base64 of at most 2 MiB".to_string()
++                    })?;
++            }
++        }
++        if self.receipt.is_some() {
++            return Err(format!("duplicate annotation for sample_start {}", self.start).into());
++        }
++        host.annotate(&unit)?;
++        set_member(&mut fields, "text_accepted", Value::Bool(!unit.text.is_empty()));
++        set_member(&mut fields, "listen_only", Value::Bool(unit.listen_only));
++        set_member(&mut fields, "interrupt", Value::Bool(unit.interrupt));
++        self.receipt = Some(fields.clone());
++        push_member(&mut fields, "type", Value::String("input_audio_buffer.annotated".into()));
++        if !host.send_event(&shared.format_event(fields)) {
++            return Err(DispatchError::Closed);
++        }
++        Ok(())
++    }
++
++    pub(super) fn check_length(&self, samples: usize) -> Result<(), String> {
++        if samples > self.size {
++            return Err(format!("send at most {} samples per duplex append", self.size));
++        }
++        Ok(())
++    }
++
++    pub(super) fn clear(&mut self) -> Value {
++        self.start += self.partial as u64;
++        self.partial = 0;
++        self.receipt = None;
++        num_i64(self.start as i64)
++    }
++
++    pub(super) fn advance(
++        &mut self,
++        samples: usize,
++        shared: &Shared,
++        host: &mut dyn Host,
++    ) -> Result<(), DispatchError> {
++        self.partial += samples;
++        if self.partial < self.size {
++            return Ok(());
++        }
++        let mut event = self.receipt.take().unwrap_or_else(|| receipt(self.start));
++        self.partial -= self.size;
++        self.start += self.size as u64;
++        let result = host.processed_unit()?;
++        if !result.decision_ms.is_finite() || !result.total_ms.is_finite() {
++            return Err("invalid duplex timing".to_string().into());
++        }
++        push_member(&mut event, "type", Value::String("input_audio_buffer.processed".into()));
++        for (key, value) in [
++            ("sample_end", self.start as i64),
++            ("seq", result.seq),
++            ("frame_id", result.frame_id),
++            ("turn_id", result.turn_id),
++            ("context_tokens", result.context_tokens),
++        ] {
++            push_member(&mut event, key, num_i64(value));
++        }
++        let decision = if result.speak { "speak" } else { "listen" };
++        push_member(&mut event, "decision", Value::String(decision.into()));
++        push_member(&mut event, "turn_end", Value::Bool(result.turn_end));
++        push_member(&mut event, "image_status", Value::String(result.image_status.into()));
++        push_member(&mut event, "decision_ms", num_f64(result.decision_ms));
++        push_member(&mut event, "total_ms", num_f64(result.total_ms));
++        if !host.send_event(&shared.format_event(event)) {
++            return Err(DispatchError::Closed);
++        }
++        Ok(())
++    }
++
++    pub(super) fn tool_output(
++        &mut self,
++        id: &str,
++        output: &str,
++        host: &mut dyn Host,
++    ) -> Result<(), String> {
++        let index = self
++            .calls
++            .iter()
++            .position(|v| v == id)
++            .ok_or_else(|| "unknown or completed duplex call_id".to_string())?;
++        if output.len() > 65_536 {
++            return Err("duplex tool output exceeds 64 KiB".into());
++        }
++        host.add_tool_output(id, output)?;
++        self.calls.swap_remove(index);
++        Ok(())
++    }
++}
++
++/// Keep calls atomic. A cancelled, partial or malformed batch must never
++/// start client work. Ordinary turn providers keep their existing IDs.
++pub(super) fn check_calls(state: &mut State, outcome: &ResponseOutcome) -> Option<ResponseOutcome> {
++    let units = state.units.as_mut()?;
++    if outcome.calls.is_empty() {
++        return None;
++    }
++    if !outcome.ok || outcome.cancelled || outcome.incomplete {
++        return Some(ResponseOutcome {
++            calls: Vec::new(),
++            failure: outcome.failure.clone(),
++            ..*outcome
++        });
++    }
++    let tools = state
++        .config
++        .as_object()
++        .and_then(|obj| obj.get("tools"))
++        .and_then(Value::as_array)
++        .unwrap_or_default();
++    if state.settings.call_tools
++        && units.calls.len() + outcome.calls.len() <= MAX_PENDING_OUTPUTS
++        && outcome.calls.iter().enumerate().all(|(index, call)| {
++            !call.call_id.is_empty()
++                && call.call_id.len() <= MAX_NAME_BYTES
++                && !units.calls.contains(&call.call_id)
++                && !outcome.calls[..index].iter().any(|other| other.call_id == call.call_id)
++                && tools.iter().any(|tool| {
++                    tool.as_object().is_some_and(|obj| member_str(obj, "name") == call.name)
++                })
++                && parse_value(call.arguments.as_bytes(), CLIENT_EVENT_LIMITS)
++                    .is_ok_and(|v| v.as_object().is_some())
++        })
++    {
++        units.calls.extend(outcome.calls.iter().map(|call| call.call_id.clone()));
++        return None;
++    }
++    Some(ResponseOutcome {
++        ok: false,
++        calls: Vec::new(),
++        failure: "invalid duplex tool call".into(),
++        ..*outcome
++    })
++}
+--- a/src/protocol/realtime_voice/src/session.rs
++++ b/src/protocol/realtime_voice/src/session.rs
+@@ -9,6 +9,14 @@
+ use std::sync::atomic::{AtomicUsize, Ordering};
+ 
+ use gufo_json::{Limits, Number, Numbers, Object, Value, ValueError, dump, parse_value};
++
++mod base64;
++mod units;
++use base64::decode_base64;
++pub(crate) use base64::decode_pcm16;
++#[cfg(test)]
++use base64::encode_base64;
++pub use units::{Annotation, Processed};
+ 
+ pub const SAMPLE_RATE: u32 = 24_000;
+ /// One user turn holds at most two minutes of audio.
+@@ -95,6 +103,7 @@
+ 
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct FunctionCall {
++    pub call_id: String,
+     pub name: String,
+     pub arguments: String,
+ }
+@@ -125,6 +134,23 @@
+ 
+ pub trait Host {
+     fn send_event(&mut self, json: &str) -> bool;
++    /// None for turn-based conversations. A continuous provider reports
++    /// whether the last append produced output ready for Respond.
++    fn duplex_reply_ready(&self) -> Option<bool> {
++        None
++    }
++    fn duplex_unit_samples(&self) -> usize {
++        0
++    }
++    fn annotate(&mut self, _: &Annotation) -> Result<(), String> {
++        Err("audio annotations are unsupported".into())
++    }
++    fn processed_unit(&mut self) -> Result<Processed, String> {
++        Err("duplex metadata is unsupported".into())
++    }
++    fn add_tool_output(&mut self, _: &str, _: &str) -> Result<(), String> {
++        Err("asynchronous tool outputs are unsupported".into())
++    }
+     fn configure(&mut self, settings: &Settings) -> Result<(), String>;
+     fn on_vad_settings(&mut self, vad: Option<VadSettings>);
+     /// `record`: the host keeps the turn's audio for `transcribe_turn`.
+@@ -222,6 +248,7 @@
+ }
+ 
+ struct State {
++    units: Option<units::Units>,
+     config: Value,
+     settings: Settings,
+     responses: usize,
+@@ -258,6 +285,7 @@
+         Self {
+             shared: Shared::new(id),
+             state: Mutex::new(State {
++                units: None,
+                 config,
+                 settings: Settings::default(),
+                 responses: 0,
+@@ -558,6 +586,8 @@
+         let Some(mut active) = state.active_response.take() else {
+             return Err(Closed);
+         };
++        let checked = units::check_calls(&mut state, outcome);
++        let outcome = checked.as_ref().unwrap_or(outcome);
+         let status = if !outcome.ok {
+             "failed"
+         } else if outcome.cancelled {
+@@ -672,7 +702,11 @@
+         for call in &outcome.calls {
+             let call_item = self.shared.next_item_id();
+             let index = output.len() as i64;
+-            let call_id = format!("call_{call_item}");
++            let call_id = if state.units.is_some() {
++                call.call_id.clone()
++            } else {
++                format!("call_{call_item}")
++            };
+             let mut entry = Object::new();
+             push_member(&mut entry, "id", Value::String(call_item.clone()));
+             push_member(&mut entry, "object", Value::String("realtime.item".to_string()));
+@@ -772,6 +806,16 @@
+             .as_object()
+             .ok_or_else(|| DispatchError::Protocol("event must be an object".to_string()))?;
+         let kind = member_str(obj, "type");
++        let duplex = host.duplex_reply_ready().is_some();
++        if duplex
++            && (matches!(kind, "input_audio_buffer.commit" | "response.create")
++                || (kind == "conversation.item.create" && state.units.is_none()))
++        {
++            return Err(DispatchError::Protocol(
++                "continuous duplex takes input_audio_buffer.append and responds automatically"
++                    .to_string(),
++            ));
++        }
+         match kind {
+             "session.update" => {
+                 check_members(obj, &["type", "event_id", "session"], "event")?;
+@@ -912,6 +956,12 @@
+                         set_member(next_obj, name, value.clone());
+                     }
+                 }
++                if duplex && (vad.is_some() || transcription.is_some()) {
++                    return Err(DispatchError::Protocol(
++                        "continuous duplex requires null turn_detection and transcription"
++                            .to_string(),
++                    ));
++                }
+                 if settings.reasoning && settings.audio_output {
+                     return Err(DispatchError::Protocol(
+                         "reasoning applies to text output_modalities".to_string(),
+@@ -1033,17 +1083,42 @@
+                 state.previous_item = before;
+                 self.emit_deleted(latest, host)
+             }
++            "input_audio_buffer.annotate" => {
++                let units = state
++                    .units
++                    .as_mut()
++                    .ok_or_else(|| "audio annotations are unsupported".to_string())?;
++                units.annotate(obj, None, &self.shared, host)?;
++                Ok(false)
++            }
+             "input_audio_buffer.append" => {
+                 check_members(obj, &["type", "event_id", "audio"], "event")?;
+                 let pcm = decode_audio_pcm(obj.get("audio"))?;
++                if let Some(units) = &state.units {
++                    units.check_length(pcm.len() / 2)?;
++                }
+                 self.append_pcm(state, &pcm, audio_open, host)?;
++                if let Some(units) = &mut state.units {
++                    units.advance(pcm.len() / 2, &self.shared, host)?;
++                }
++                if duplex {
++                    // There is no uncommitted turn. The provider owns any
++                    // partial unit and retains it across response boundaries.
++                    state.turn_samples = 0;
++                    if host.duplex_reply_ready() == Some(true) {
++                        let settings = state.settings.clone();
++                        self.begin_response(state, settings, None);
++                        return Ok(true);
++                    }
++                }
+                 Ok(false)
+             }
+             "input_audio_buffer.clear" => {
+                 check_members(obj, &["type", "event_id"], "event")?;
+                 host.clear_audio().map_err(DispatchError::Protocol)?;
+                 state.turn_samples = 0;
+-                let ev = self.shared.simple_event("input_audio_buffer.cleared", None);
++                let clock = state.units.as_mut().map(|u| ("sample_start", u.clear()));
++                let ev = self.shared.simple_event("input_audio_buffer.cleared", clock);
+                 if !host.send_event(&ev) {
+                     return Err(DispatchError::Closed);
+                 }
+@@ -1080,7 +1155,12 @@
+                 let item_kind = member_str(item_obj, "type");
+                 // System items only change the instructions, so they may
+                 // arrive while the user speaks.
+-                if !audio_open || member_str(item_obj, "role") == "system" {
++                if duplex && member_str(item_obj, "role") == "system" {
++                    return Err(DispatchError::Protocol(
++                        "continuous duplex does not accept system items".into(),
++                    ));
++                }
++                if duplex || !audio_open || member_str(item_obj, "role") == "system" {
+                 } else {
+                     return Err(DispatchError::Protocol(
+                         "commit or clear the audio buffer before adding an item".to_string(),
+@@ -1111,6 +1191,11 @@
+                         return Err(DispatchError::Protocol(
+                             "function_call_output needs call_id and a string output".to_string(),
+                         ));
++                    }
++                    if let Some(units) = &mut state.units {
++                        units.tool_output(call_id, output, host)?;
++                        self.emit_item_created(state, Value::Object(echo), host)?;
++                        return Ok(false);
+                     }
+                     if state.outputs.len() >= MAX_PENDING_OUTPUTS {
+                         return Err(DispatchError::Protocol(
+@@ -1158,6 +1243,11 @@
+                     return Err(DispatchError::Protocol(
+                         "message content must be a list".to_string(),
+                     ));
++                }
++                if let Some(units) = &mut state.units {
++                    units.annotate(obj, Some(content), &self.shared, host)?;
++                    self.emit_item_created(state, Value::Object(echo), host)?;
++                    return Ok(false);
+                 }
+                 flush_outputs(state, host)?;
+                 let mut text = String::new();
+@@ -1717,35 +1807,6 @@
+         .ok_or_else(|| "audio must be base64 PCM16 (mono, 24 kHz)".to_string())
+ }
+ 
+-/// Strict canonical base64 of an even number of bytes, at most `limit`.
+-pub(crate) fn decode_pcm16(text: &str, limit: usize) -> Option<Vec<u8>> {
+-    let bytes = text.as_bytes();
+-    if !bytes.len().is_multiple_of(4) || bytes.len() / 4 > limit.div_ceil(3) {
+-        return None;
+-    }
+-    let cap = gufo_base64::decoded_capacity(bytes.len());
+-    let mut out = Vec::new();
+-    out.try_reserve_exact(cap).ok()?;
+-    out.resize(cap, 0);
+-    let written = gufo_base64::decode(bytes, true, limit, &mut out).ok()?;
+-    out.truncate(written);
+-    out.len().is_multiple_of(2).then_some(out)
+-}
+-
+-#[cfg(test)]
+-fn encode_base64(bytes: &[u8]) -> String {
+-    let Some(len) = gufo_base64::encoded_len(bytes.len()) else {
+-        return String::new();
+-    };
+-    let mut out = Vec::new();
+-    if out.try_reserve_exact(len).is_err() {
+-        return String::new();
+-    }
+-    out.resize(len, 0);
+-    gufo_base64::encode(bytes, &mut out);
+-    String::from_utf8(out).expect("base64 is valid UTF-8")
+-}
+-
+ fn parse_output_tokens(value: &Value) -> Result<usize, String> {
+     if value.as_str() == Some("inf") {
+         return Ok(MAX_OUTPUT_TOKENS);
+@@ -2061,9 +2122,28 @@
+         delete_fails: bool,
+         recorded_bytes: usize,
+         no_response_options: bool,
++        duplex_ready: Option<bool>,
++        units: duplex::Probe,
+     }
+ 
+     impl Host for FakeHost {
++        fn duplex_unit_samples(&self) -> usize {
++            self.units.samples
++        }
++        fn annotate(&mut self, input: &Annotation) -> Result<(), String> {
++            self.units.annotate(input)
++        }
++        fn processed_unit(&mut self) -> Result<Processed, String> {
++            self.units.processed()
++        }
++        fn add_tool_output(&mut self, id: &str, output: &str) -> Result<(), String> {
++            self.units.tool_output(id, output)
++        }
++
++        fn duplex_reply_ready(&self) -> Option<bool> {
++            self.duplex_ready
++        }
++
+         fn send_event(&mut self, json: &str) -> bool {
+             self.events.push(json.to_string());
+             true
+@@ -2095,6 +2175,7 @@
+ 
+         fn clear_audio(&mut self) -> Result<(), String> {
+             self.cleared_calls += 1;
++            self.units.latest = Annotation::default();
+             self.audio_bytes = 0;
+             Ok(())
+         }
+@@ -2146,6 +2227,8 @@
+             encode_base64(&vec![1u8; bytes])
+         )
+     }
++
++    mod duplex;
+ 
+     // Open WebUI 0.13 voice calls: input transcription, a voice, server turn
+     // detection that waits for response.create, and deletion of rejected
+@@ -2709,6 +2792,7 @@
+             input_tokens: 4,
+             output_tokens: 2,
+             calls: vec![FunctionCall {
++                call_id: String::new(),
+                 name: "set_volume".to_string(),
+                 arguments: r#"{"volume":30}"#.to_string(),
+             }],
+--- a/src/serving/audio/cpp/asr_service.cpp
++++ b/src/serving/audio/cpp/asr_service.cpp
+@@ -1,6 +1,7 @@
+ #include "src/serving/audio/cpp/asr_service.hpp"
+ 
+ #include <memory>
++#include <optional>
+ #include <span>
+ #include <stdexcept>
+ #include <string_view>
+@@ -86,6 +87,22 @@
+     return inner_->ClearAudio(error);
+   }
+   bool audio_open() const override { return inner_->audio_open(); }
++  std::optional<bool> duplex_reply_ready() const noexcept override {
++    return inner_->duplex_reply_ready();
++  }
++  std::size_t duplex_unit_samples() const noexcept override {
++    return inner_->duplex_unit_samples();
++  }
++  bool Annotate(const Annotation& unit, std::string* error) override {
++    return inner_->Annotate(unit, error);
++  }
++  std::optional<Processed> processed_unit() const override {
++    return inner_->processed_unit();
++  }
++  bool AddToolOutput(std::string_view id, std::string_view output,
++                     std::string* error) override {
++    return inner_->AddToolOutput(id, output, error);
++  }
+   bool AddUserText(std::string_view text, std::string* error) override {
+     return inner_->AddUserText(text, error);
+   }
+--- a/src/serving/audio/cpp/voice_websocket.cpp
++++ b/src/serving/audio/cpp/voice_websocket.cpp
+@@ -137,7 +137,8 @@
+     };
+     for (const auto& call : reply.calls)
+       events->on_tool_call(events->call, SocketBytes(call.name),
+-                           SocketBytes(call.arguments));
++                           SocketBytes(call.arguments),
++                           SocketBytes(call.call_id));
+     return ok;
+   });
+ }
+@@ -248,6 +249,69 @@
+                 });
+           },
+       .respond = Respond,
++      .duplex_reply_ready =
++          [](void* context, bool* ready) noexcept {
++            const auto state = Of(context).conversation->duplex_reply_ready();
++            *ready = state.value_or(false);
++            return state.has_value();
++          },
++      .duplex_unit_samples =
++          [](void* context) noexcept {
++            return Of(context).conversation->duplex_unit_samples();
++          },
++      .annotate =
++          [](void* context, std::uint64_t sample_start, GufoServeBytes text,
++             GufoServeBytes image_id, GufoServeBytes image, bool listen_only,
++             bool interrupt, const GufoAudioSink* out) noexcept {
++            return Run(context, out, [&](Host& host, std::string* error) {
++              ext::VoiceConversation::Annotation unit{
++                  .sample_start = sample_start,
++                  .text = SocketText(text),
++                  .image_id = SocketText(image_id),
++                  .image = {},
++                  .listen_only = listen_only,
++                  .interrupt = interrupt};
++              if (image.len != 0)
++                unit.image.assign(image.data, image.data + image.len);
++              return host.conversation->Annotate(unit, error);
++            });
++          },
++      .processed_unit =
++          [](void* context, GufoAudioProcessed* unit,
++             const GufoAudioSink* out) noexcept {
++            return Run(context, out, [&](Host& host, std::string* error) {
++              const auto value = host.conversation->processed_unit();
++              if (!value) {
++                *error = "missing completed duplex unit";
++                return false;
++              }
++              constexpr std::string_view status[] = {
++                  "none",     "accepted", "missing", "invalid",
++                  "disabled", "late",     "future"};
++              std::uint8_t index = 0;
++              for (const auto name : status) {
++                if (value->image_status == name) {
++                  *unit = {value->seq,           value->frame_id,
++                           value->turn_id,       value->speak,
++                           value->turn_end,      index,
++                           value->decision_ms,   value->total_ms,
++                           value->context_tokens};
++                  return true;
++                }
++                ++index;
++              }
++              *error = "invalid duplex image status";
++              return false;
++            });
++          },
++      .add_tool_output =
++          [](void* context, GufoServeBytes id, GufoServeBytes output,
++             const GufoAudioSink* out) noexcept {
++            return Run(context, out, [&](Host& host, std::string* error) {
++              return host.conversation->AddToolOutput(
++                  SocketText(id), SocketText(output), error);
++            });
++          },
+   };
+ }
+ 
+--- a/src/serving/audio/include/gufo/audio.h
++++ b/src/serving/audio/include/gufo/audio.h
+@@ -270,8 +270,21 @@
+   bool (*cancelled)(void* call);
+   /* A function the reply calls, once the reply is complete. */
+   void (*on_tool_call)(void* call, GufoServeBytes name,
+-                       GufoServeBytes arguments);
++                       GufoServeBytes arguments, GufoServeBytes call_id);
+ } GufoAudioReplyEvents;
++
++typedef struct GufoAudioProcessed {
++  int64_t seq;
++  int64_t frame_id;
++  int64_t turn_id;
++  bool speak;
++  bool turn_end;
++  /* 0 none, 1 accepted, 2 missing, 3 invalid, 4 disabled, 5 late, 6 future */
++  uint8_t image_status;
++  double decision_ms;
++  double total_ms;
++  int64_t context_tokens;
++} GufoAudioProcessed;
+ 
+ /* The model's side of one spoken conversation. `open` runs on the thread that
+  * serves the socket, before all others, which run on a second thread, one at a
+@@ -318,6 +331,19 @@
+                            const GufoAudioConversationSettings* settings,
+                            const GufoAudioReplyEvents* events,
+                            GufoAudioReply* reply, const GufoAudioSink* sink);
++  /* Returns true for provider-driven duplex. In that case ready receives
++   * whether the most recent append produced a reply. */
++  bool (*duplex_reply_ready)(void* context, bool* ready);
++  size_t (*duplex_unit_samples)(void* context);
++  GufoAudioCall (*annotate)(void* context, uint64_t sample_start,
++                            GufoServeBytes text, GufoServeBytes image_id,
++                            GufoServeBytes image, bool listen_only,
++                            bool interrupt, const GufoAudioSink* out);
++  GufoAudioCall (*processed_unit)(void* context, GufoAudioProcessed* unit,
++                                  const GufoAudioSink* out);
++  GufoAudioCall (*add_tool_output)(void* context, GufoServeBytes id,
++                                   GufoServeBytes output,
++                                   const GufoAudioSink* out);
+ } GufoAudioConversation;
+ 
+ typedef enum GufoAudioInput {
+--- a/src/serving/audio/src/voice_socket.rs
++++ b/src/serving/audio/src/voice_socket.rs
+@@ -77,8 +77,26 @@
+     pub on_audio:
+         unsafe extern "C" fn(call: *mut c_void, samples: *const f32, sample_count: usize) -> bool,
+     pub cancelled: unsafe extern "C" fn(call: *mut c_void) -> bool,
+-    pub on_tool_call:
+-        unsafe extern "C" fn(call: *mut c_void, name: GufoServeBytes, arguments: GufoServeBytes),
++    pub on_tool_call: unsafe extern "C" fn(
++        call: *mut c_void,
++        name: GufoServeBytes,
++        arguments: GufoServeBytes,
++        call_id: GufoServeBytes,
++    ),
++}
++
++#[repr(C)]
++#[derive(Debug, Default, Clone, Copy)]
++pub struct GufoAudioProcessed {
++    pub seq: i64,
++    pub frame_id: i64,
++    pub turn_id: i64,
++    pub speak: bool,
++    pub turn_end: bool,
++    pub image_status: u8,
++    pub decision_ms: f64,
++    pub total_ms: f64,
++    pub context_tokens: i64,
+ }
+ 
+ type SimpleFn = unsafe extern "C" fn(*mut c_void, *const GufoAudioSink) -> GufoAudioCall;
+@@ -164,6 +182,36 @@
+             sink: *const GufoAudioSink,
+         ) -> GufoAudioCall,
+     >,
++    pub duplex_reply_ready:
++        Option<unsafe extern "C" fn(context: *mut c_void, ready: *mut bool) -> bool>,
++    pub duplex_unit_samples: Option<unsafe extern "C" fn(context: *mut c_void) -> usize>,
++    pub annotate: Option<
++        unsafe extern "C" fn(
++            context: *mut c_void,
++            sample_start: u64,
++            text: GufoServeBytes,
++            image_id: GufoServeBytes,
++            image: GufoServeBytes,
++            listen_only: bool,
++            interrupt: bool,
++            out: *const GufoAudioSink,
++        ) -> GufoAudioCall,
++    >,
++    pub processed_unit: Option<
++        unsafe extern "C" fn(
++            context: *mut c_void,
++            unit: *mut GufoAudioProcessed,
++            out: *const GufoAudioSink,
++        ) -> GufoAudioCall,
++    >,
++    pub add_tool_output: Option<
++        unsafe extern "C" fn(
++            context: *mut c_void,
++            id: GufoServeBytes,
++            output: GufoServeBytes,
++            out: *const GufoAudioSink,
++        ) -> GufoAudioCall,
++    >,
+ }
+ 
+ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+@@ -633,6 +681,78 @@
+         self.shared.send(json)
+     }
+ 
++    fn duplex_reply_ready(&self) -> Option<bool> {
++        let check = self.model.0.duplex_reply_ready?;
++        let mut ready = false;
++        // SAFETY: as `Model` says; the output lives through this call.
++        let duplex = unsafe { check(self.model.0.context, &raw mut ready) };
++        duplex.then_some(ready)
++    }
++
++    fn duplex_unit_samples(&self) -> usize {
++        let Some(get) = self.model.0.duplex_unit_samples else {
++            return 0;
++        };
++        // SAFETY: as `Model` says, only the worker calls the live conversation.
++        unsafe { get(self.model.0.context) }
++    }
++
++    fn annotate(&mut self, input: &session::Annotation) -> Result<(), String> {
++        self.model
++            // SAFETY: as `Model` says. All byte ranges live through this call.
++            .run(self.model.0.annotate, |set, handle, out| unsafe {
++                set(
++                    handle,
++                    input.sample_start,
++                    GufoServeBytes::new(input.text.as_bytes()),
++                    GufoServeBytes::new(input.image_id.as_bytes()),
++                    GufoServeBytes::new(&input.image),
++                    input.listen_only,
++                    input.interrupt,
++                    out,
++                )
++            })
++            .map_err(reason)
++    }
++
++    fn processed_unit(&mut self) -> Result<session::Processed, String> {
++        let mut unit = GufoAudioProcessed::default();
++        self.model
++            // SAFETY: as `Model` says. The caller owns the output.
++            .run(self.model.0.processed_unit, |get, handle, out| unsafe {
++                get(handle, &raw mut unit, out)
++            })
++            .map_err(reason)?;
++        let status = ["none", "accepted", "missing", "invalid", "disabled", "late", "future"];
++        let image_status =
++            *status.get(usize::from(unit.image_status)).ok_or("invalid duplex image status")?;
++        Ok(session::Processed {
++            seq: unit.seq,
++            frame_id: unit.frame_id,
++            turn_id: unit.turn_id,
++            speak: unit.speak,
++            turn_end: unit.turn_end,
++            image_status,
++            decision_ms: unit.decision_ms,
++            total_ms: unit.total_ms,
++            context_tokens: unit.context_tokens,
++        })
++    }
++
++    fn add_tool_output(&mut self, id: &str, output: &str) -> Result<(), String> {
++        self.model
++            // SAFETY: as `Model` says. The call borrows both strings.
++            .run(self.model.0.add_tool_output, |add, handle, out| unsafe {
++                add(
++                    handle,
++                    GufoServeBytes::new(id.as_bytes()),
++                    GufoServeBytes::new(output.as_bytes()),
++                    out,
++                )
++            })
++            .map_err(reason)
++    }
++
+     fn configure(&mut self, settings: &Settings) -> Result<(), String> {
+         let model = self.model;
+         if !settings.voice.is_empty() {
+@@ -876,14 +996,23 @@
+     call: *mut c_void,
+     name: GufoServeBytes,
+     arguments: GufoServeBytes,
++    call_id: GufoServeBytes,
+ ) {
+     guard_or((), || {
+-        // SAFETY: as in `on_reasoning`, for both ranges.
+-        let (replying, name, arguments) = unsafe {
+-            (call.cast::<Replying>().as_ref()?, name.str_lossy()?, arguments.str_lossy()?)
++        // SAFETY: as in `on_reasoning`, for all three ranges.
++        let (replying, name, arguments, call_id) = unsafe {
++            (
++                call.cast::<Replying>().as_ref()?,
++                name.str_lossy()?,
++                arguments.str_lossy()?,
++                call_id.str_lossy()?,
++            )
+         };
+-        lock(&replying.calls)
+-            .push(FunctionCall { name: name.into_owned(), arguments: arguments.into_owned() });
++        lock(&replying.calls).push(FunctionCall {
++            name: name.into_owned(),
++            arguments: arguments.into_owned(),
++            call_id: call_id.into_owned(),
++        });
+         Some(())
+     });
+ }
+@@ -928,6 +1057,7 @@
+         std::thread::scope(|threads| {
+             let _stop = Stop(shared);
+             let worker = Worker { shared, model, service, turn: Vec::new(), committed: Vec::new() };
++            shared.session.configure_duplex(&worker);
+             let work = move || {
+                 let finished = guard(false, move || {
+                     worker.run();
