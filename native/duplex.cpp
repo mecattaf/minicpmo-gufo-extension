@@ -1,6 +1,7 @@
 #include "duplex.hpp"
 #include "common.h"
 #include "omni.h"
+#include "token2wav/token2wav-impl.h"
 #include "unicode.h"
 
 #include <algorithm>
@@ -102,6 +103,12 @@ struct Duplex::Impl {
             !ctx->ctx_llama || !ctx->ctx_tts_llama || !ctx->token2wav_initialized ||
             !ctx->duplex_slot_protocol || (config.vision && !ctx->ctx_vision)) {
             throw std::runtime_error("Incomplete MiniCPM-o 5.5 duplex model");
+        }
+        // On gfx1151, capturing the steady Token2Wav graph stalls the
+        // fifth audio chunk. Keep LLM graphs and Qwen4 dispatch unchanged.
+        if (ctx->token2wav_session) {
+            const char *graphs = std::getenv("MCPMO_T2W_GRAPHS");
+            ctx->token2wav_session->t2w.set_cuda_graphs(graphs && std::string(graphs) == "1");
         }
         ctx->async = true;
         // Even LISTEN produces a callback. It may arrive before the LLM result.

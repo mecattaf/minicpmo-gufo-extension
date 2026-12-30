@@ -93,3 +93,36 @@ python3 bench/realtime.py --input /tmp/duplex-fixtures/overlap24.wav \
 
 The client fails on unexpected protocol errors, failed responses or missing
 speech. Inspect the transcript and listen to the answer for content.
+
+## Fifth speech chunk
+
+The native profiler reported a Token2Wav spike on the fifth chunk that
+produced audio in all ten counting runs above. In Q8 b, two consecutive
+units each generated seven LLM tokens. Decision time changed from 262 to
+264 ms while the whole unit rose from 594 to 1,051 ms. The corresponding
+Token2Wav calls rose from 153 to 613 ms.
+
+We compared the pinned native session with and without graph capture
+for just the speech renderer, using the same ROCm libraries and WAV
+file input. This is a separate, unpaced experiment. Twelve runs, three
+per combination. [Raw profile times and WAV hashes](results/token2wav.json).
+
+| Median fifth nonempty Token2Wav feed | Capture on | Capture off |
+| --- | ---: | ---: |
+| Q4_K_M | 943 ms | 187 ms |
+| Q8_0 | 583 ms | 146 ms |
+
+The WAV was byte-identical across all six runs for each quant. The fifth
+feed was faster with capture disabled in each pair. The magnitude varies
+with system load, especially during the last repeats when a build was
+running. These numbers measure one speech-stage call. They do not predict
+an equal change in response onset. Long sessions may benefit from graph
+reuse. The short-utterance configuration now disables capture in the
+Token2Wav session. All language-model optimizations remain enabled.
+
+To repeat, use the [recorded request command](../README.md#talk) with
+`caller16.wav` and capture stderr. Compare the fifth `[prof] t2w` line
+with nonzero audio duration in fresh processes, with and without
+`MCPMO_T2W_GRAPHS=1`. Repetition A ran off Q4, off Q8, on Q4, on Q8.
+B ran on then off for Q4 and then for Q8. C ran off then on for Q8 and
+then for Q4.

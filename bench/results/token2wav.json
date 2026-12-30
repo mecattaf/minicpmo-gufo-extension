@@ -1,0 +1,236 @@
+[
+  {
+    "quant": 4,
+    "graphs": true,
+    "repetition": "a",
+    "token2wav_ms": [
+      284.2,
+      378.1,
+      303.8,
+      253.8,
+      1181.6,
+      310.5,
+      263.7,
+      309.5,
+      367.6
+    ],
+    "wav_sha256": "d7b4fcb9dd56f9396c66c0775ee27533f84f40d3b4f55d04a9e0a7ae321c60cc",
+    "units": 13,
+    "text": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 222720,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 4,
+    "graphs": true,
+    "repetition": "b",
+    "token2wav_ms": [
+      157.7,
+      163.5,
+      384.5,
+      381.5,
+      615.0,
+      350.0,
+      295.7,
+      147.4,
+      338.4
+    ],
+    "wav_sha256": "d7b4fcb9dd56f9396c66c0775ee27533f84f40d3b4f55d04a9e0a7ae321c60cc",
+    "units": 13,
+    "text": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 222720,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 4,
+    "graphs": true,
+    "repetition": "c",
+    "token2wav_ms": [
+      452.7,
+      397.4,
+      345.3,
+      334.0,
+      942.7,
+      293.6,
+      333.0,
+      312.1,
+      479.3
+    ],
+    "wav_sha256": "d7b4fcb9dd56f9396c66c0775ee27533f84f40d3b4f55d04a9e0a7ae321c60cc",
+    "units": 13,
+    "text": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 222720,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 4,
+    "graphs": false,
+    "repetition": "a",
+    "token2wav_ms": [
+      176.3,
+      203.8,
+      189.3,
+      189.1,
+      180.1,
+      173.8,
+      212.4,
+      173.8,
+      324.0
+    ],
+    "wav_sha256": "d7b4fcb9dd56f9396c66c0775ee27533f84f40d3b4f55d04a9e0a7ae321c60cc",
+    "units": 13,
+    "text": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 222720,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 4,
+    "graphs": false,
+    "repetition": "b",
+    "token2wav_ms": [
+      135.7,
+      146.6,
+      190.5,
+      148.2,
+      186.7,
+      145.2,
+      144.2,
+      190.6,
+      253.3
+    ],
+    "wav_sha256": "d7b4fcb9dd56f9396c66c0775ee27533f84f40d3b4f55d04a9e0a7ae321c60cc",
+    "units": 13,
+    "text": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 222720,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 4,
+    "graphs": false,
+    "repetition": "c",
+    "token2wav_ms": [
+      476.8,
+      341.3,
+      340.7,
+      344.0,
+      330.8,
+      328.1,
+      339.0,
+      283.8,
+      498.1
+    ],
+    "wav_sha256": "d7b4fcb9dd56f9396c66c0775ee27533f84f40d3b4f55d04a9e0a7ae321c60cc",
+    "units": 13,
+    "text": " One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 222720,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 8,
+    "graphs": true,
+    "repetition": "a",
+    "token2wav_ms": [
+      231.8,
+      163.3,
+      149.6,
+      155.4,
+      583.1,
+      139.0
+    ],
+    "wav_sha256": "0c8eabf1bcec8896f19583037a3f371156166c67dd59ed873f8d582dbd95ffdf",
+    "units": 10,
+    "text": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 142080,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 8,
+    "graphs": true,
+    "repetition": "b",
+    "token2wav_ms": [
+      128.7,
+      162.8,
+      150.9,
+      153.9,
+      568.9,
+      140.5
+    ],
+    "wav_sha256": "0c8eabf1bcec8896f19583037a3f371156166c67dd59ed873f8d582dbd95ffdf",
+    "units": 10,
+    "text": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 142080,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 8,
+    "graphs": true,
+    "repetition": "c",
+    "token2wav_ms": [
+      460.4,
+      371.1,
+      318.5,
+      350.1,
+      1340.5,
+      322.8
+    ],
+    "wav_sha256": "0c8eabf1bcec8896f19583037a3f371156166c67dd59ed873f8d582dbd95ffdf",
+    "units": 10,
+    "text": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 142080,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 8,
+    "graphs": false,
+    "repetition": "a",
+    "token2wav_ms": [
+      455.5,
+      331.0,
+      242.9,
+      295.4,
+      271.1,
+      264.4
+    ],
+    "wav_sha256": "0c8eabf1bcec8896f19583037a3f371156166c67dd59ed873f8d582dbd95ffdf",
+    "units": 10,
+    "text": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 142080,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 8,
+    "graphs": false,
+    "repetition": "b",
+    "token2wav_ms": [
+      175.9,
+      146.1,
+      149.0,
+      148.8,
+      144.3,
+      138.5
+    ],
+    "wav_sha256": "0c8eabf1bcec8896f19583037a3f371156166c67dd59ed873f8d582dbd95ffdf",
+    "units": 10,
+    "text": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 142080,
+    "sample_rate": 24000
+  },
+  {
+    "quant": 8,
+    "graphs": false,
+    "repetition": "c",
+    "token2wav_ms": [
+      191.8,
+      165.8,
+      148.5,
+      147.8,
+      145.5,
+      138.9
+    ],
+    "wav_sha256": "0c8eabf1bcec8896f19583037a3f371156166c67dd59ed873f8d582dbd95ffdf",
+    "units": 10,
+    "text": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+    "pcm_samples": 142080,
+    "sample_rate": 24000
+  }
+]

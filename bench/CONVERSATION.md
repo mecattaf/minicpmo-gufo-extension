@@ -89,7 +89,7 @@ has already spoken during the file. Use the activity around the second
 utterance instead. Its start and end are 8.013 s and 11.238 s. Do not
 count the intentional silence between answers as a playback underrun.
 
-## Results on Strix Halo
+## Initial results on Strix Halo
 
 | Silence before caller | Q4 gap | Q8 gap | Q4 longest empty output queue | Q8 longest empty output queue |
 | --- | ---: | ---: | ---: | ---: |
@@ -98,6 +98,7 @@ count the intentional silence between answers as a playback underrun.
 | 500 ms | 1,863 ms | 2,058 ms | 0 ms | 444 ms |
 | 750 ms | 1,534 ms | 1,714 ms | 33 ms | 105 ms |
 
+These traces and clips predate the [Token2Wav change](README.md#fifth-speech-chunk).
 The four trials per model gave median gaps of **1.70 s Q4** and **1.89 s
 Q8**. Both counted through ten in the transcript every time. A greeting
 preceded the count in one Q4 trial and two Q8 trials. In those trials the

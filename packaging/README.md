@@ -67,6 +67,9 @@ to compare against ordinary GGML in the same build.
 [igpu.patch](igpu.patch) lets the audio stack select ROCm integrated
 devices. [diagnostics.patch](diagnostics.patch) keeps engine timestamps
 on stderr for machine-readable Gufo output. Neither changes model weights.
+The native session uses the upstream `Token2Wav::set_cuda_graphs(false)`
+setting for speech on HIP. Set `MCPMO_T2W_GRAPHS=1` to restore the
+upstream setting for a [comparison](../bench/README.md#fifth-speech-chunk).
 
 ## Tests
 
