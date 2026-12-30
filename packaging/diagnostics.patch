@@ -1,0 +1,13 @@
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -6150,8 +6150,8 @@
+     if (len >= (int) sizeof(line)) len = (int) sizeof(line) - 1;
+     static std::mutex print_mtx;
+     std::lock_guard<std::mutex> lk(print_mtx);
+-    std::fwrite(line, 1, (size_t) len, stdout);
+-    std::fflush(stdout);
++    std::fwrite(line, 1, (size_t) len, stderr);
++    std::fflush(stderr);
+ }
+ 
+ // Upper bound on duplex prefill tokens per one-second frame.

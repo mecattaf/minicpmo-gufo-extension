@@ -1,0 +1,82 @@
+--- a/extension.json
++++ b/extension.json
+@@ -2,7 +2,7 @@
+   "schema": 1,
+   "name": "minicpmo",
+   "version": "0.1.0",
+-  "api_version": ">= 0.3.138",
++  "api_version": ">= 0.3.139",
+   "entry": "minicpmo_register",
+   "registration_target": "gufo_minicpmo",
+   "depends": [],
+@@ -22,6 +22,22 @@
+       ],
+       "target": "gufo_minicpmo",
+       "entry": "minicpmo_duplex_register",
++      "serving": {
++        "hip": true
++      }
++    },
++    {
++      "id": "minicpmo-realtime",
++      "capability": "speech_recognition",
++      "keys": [
++        "gguf:qwen35moe:minicpmo-5-5"
++      ],
++      "model_ids": [
++        "minicpm-o-5.5-q4-k-m",
++        "minicpm-o-5.5-q8-0"
++      ],
++      "target": "gufo_minicpmo",
++      "entry": "minicpmo_realtime_register",
+       "serving": {
+         "hip": true
+       }
+@@ -62,7 +78,7 @@
+       "id": "minicpm-o-5.5-q4-k-m",
+       "provider": "minicpmo-duplex",
+       "license": "Apache-2.0",
+-      "description": "MiniCPM-o 5.5 Q4_K_M, full-duplex speech with gufo speak --mode chat (CLI only)",
++      "description": "MiniCPM-o 5.5 Q4_K_M, full-duplex speech with gufo speak --mode chat and /v1/realtime",
+       "components": [
+         {
+           "role": "weights",
+@@ -91,7 +107,7 @@
+       "id": "minicpm-o-5.5-q8-0",
+       "provider": "minicpmo-duplex",
+       "license": "Apache-2.0",
+-      "description": "MiniCPM-o 5.5 Q8_0, full-duplex speech with gufo speak --mode chat (CLI only)",
++      "description": "MiniCPM-o 5.5 Q8_0, full-duplex speech with gufo speak --mode chat and /v1/realtime",
+       "components": [
+         {
+           "role": "weights",
+@@ -116,5 +132,18 @@
+         }
+       ]
+     }
++  ],
++  "options": [
++    {
++      "name": "--minicpmo-voice",
++      "type": "path",
++      "commands": [
++        "serve asr"
++      ],
++      "providers": [
++        "minicpmo-realtime"
++      ],
++      "help": "Reference WAV for continuous speech on /v1/realtime"
++    }
+   ]
+ }
+--- a/extension.cmake
++++ b/extension.cmake
+@@ -2,7 +2,7 @@
+ 
+ gufo_extension_target(
+   NAME gufo_minicpmo
+-  SOURCES src/minicpmo_provider.cpp src/minicpmo_speak.cpp
++  SOURCES src/minicpmo_provider.cpp src/minicpmo_realtime.cpp src/minicpmo_speak.cpp
+   LINK_LIBRARIES gufo_ext_runtime gufo_ext_core MiniCPMO::Duplex
+ )
+ 

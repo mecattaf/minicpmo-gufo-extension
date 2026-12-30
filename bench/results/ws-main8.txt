@@ -1,0 +1,17 @@
+session.created
+continuous duplex takes input_audio_buffer.append and responds automatically
+continuous duplex takes input_audio_buffer.append and responds automatically
+audio must be base64 PCM16 (mono, 24 kHz)
+6.380s  24000 samples   Hello,
+7.596s  48000 samples   Hello, I can hear you. One,
+8.565s  72000 samples   Hello, I can hear you. One, two, three, four,
+9.520s  96000 samples   Hello, I can hear you. One, two, three, four, five, six, seven,
+10.211s  118080 samples   Hello, I can hear you. One, two, three, four, five, six, seven,
+12.887s  142080 samples   Hello, I can hear you. One, two, three, four, five, six, seven, The capital
+13.961s  166080 samples   Hello, I can hear you. One, two, three, four, five, six, seven, The capital of France is
+14.967s  190080 samples   Hello, I can hear you. One, two, three, four, five, six, seven, The capital of France is Paris. It'
+16.738s  214080 samples   Hello, I can hear you. One, two, three, four, five, six, seven, The capital of France is Paris. It' s located in
+17.617s  238080 samples   Hello, I can hear you. One, two, three, four, five, six, seven, The capital of France is Paris. It' s located in the north-central part
+18.479s  262080 samples   Hello, I can hear you. One, two, three, four, five, six, seven, The capital of France is Paris. It' s located in the north-central part of the country along
+19.548s  286080 samples   Hello, I can hear you. One, two, three, four, five, six, seven, The capital of France is Paris. It' s located in the north-central part of the country along the Seine River.
+20.175s  300480 samples   Hello, I can hear you. One, two, three, four, five, six, seven, The capital of France is Paris. It' s located in the north-central part of the country along the Seine River.

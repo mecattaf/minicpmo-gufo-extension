@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "name": "minicpmo",
+  "version": "0.1.0",
+  "api_version": ">= 0.3.139",
+  "entry": "minicpmo_register",
+  "registration_target": "gufo_minicpmo",
+  "depends": [],
+  "platforms": [
+    "linux"
+  ],
+  "providers": [
+    {
+      "id": "minicpmo-duplex",
+      "capability": "speech_synthesis",
+      "keys": [
+        "gguf:qwen35moe:minicpmo-5-5"
+      ],
+      "model_ids": [
+        "minicpm-o-5.5-q4-k-m",
+        "minicpm-o-5.5-q8-0"
+      ],
+      "target": "gufo_minicpmo",
+      "entry": "minicpmo_duplex_register",
+      "serving": {
+        "hip": true
+      }
+    },
+    {
+      "id": "minicpmo-realtime",
+      "capability": "speech_recognition",
+      "keys": [
+        "gguf:qwen35moe:minicpmo-5-5"
+      ],
+      "model_ids": [
+        "minicpm-o-5.5-q4-k-m",
+        "minicpm-o-5.5-q8-0"
+      ],
+      "target": "gufo_minicpmo",
+      "entry": "minicpmo_realtime_register",
+      "serving": {
+        "hip": true
+      }
+    }
+  ],
+  "targets": {
+    "gufo_minicpmo": {
+      "requires": []
+    },
+    "minicpmo_duplex_test": {
+      "requires": [
+        "testing"
+      ],
+      "role": "test"
+    }
+  },
+  "packages": [
+    {
+      "nix": "minicpmo-duplex"
+    }
+  ],
+  "licenses": [
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "tests": [
+    {
+      "target": "minicpmo_duplex_test",
+      "ctest": "minicpmo.duplex",
+      "check_pr": true
+    }
+  ],
+  "test_labels": [
+    "minicpmo"
+  ],
+  "models": [
+    {
+      "id": "minicpm-o-5.5-q4-k-m",
+      "provider": "minicpmo-duplex",
+      "license": "Apache-2.0",
+      "description": "MiniCPM-o 5.5 Q4_K_M, full-duplex speech with gufo speak --mode chat and /v1/realtime",
+      "components": [
+        {
+          "role": "weights",
+          "option": "--model",
+          "install": "required",
+          "entry": "MiniCPM-o-5_5-Q4_K_M.gguf",
+          "source": {
+            "hf": "openbmb/MiniCPM-o-5_5-gguf",
+            "revision": "002d2dcc2976b2a8619b6ee9d8fd6e9898a9557b"
+          },
+          "include": [
+            "MiniCPM-o-5_5-Q4_K_M.gguf",
+            "audio/MiniCPM-o-5_5-audio-F16.gguf",
+            "token2wav-gguf/causal_hift.gguf",
+            "token2wav-gguf/encoder.gguf",
+            "token2wav-gguf/flow_extra.gguf",
+            "token2wav-gguf/flow_matching.gguf",
+            "token2wav-gguf/prompt_cache.gguf",
+            "tts/MiniCPM-o-5_5-projector-F16.gguf",
+            "tts/MiniCPM-o-5_5-tts-F16.gguf"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "minicpm-o-5.5-q8-0",
+      "provider": "minicpmo-duplex",
+      "license": "Apache-2.0",
+      "description": "MiniCPM-o 5.5 Q8_0, full-duplex speech with gufo speak --mode chat and /v1/realtime",
+      "components": [
+        {
+          "role": "weights",
+          "option": "--model",
+          "install": "required",
+          "entry": "MiniCPM-o-5_5-Q8_0.gguf",
+          "source": {
+            "hf": "openbmb/MiniCPM-o-5_5-gguf",
+            "revision": "002d2dcc2976b2a8619b6ee9d8fd6e9898a9557b"
+          },
+          "include": [
+            "MiniCPM-o-5_5-Q8_0.gguf",
+            "audio/MiniCPM-o-5_5-audio-F16.gguf",
+            "token2wav-gguf/causal_hift.gguf",
+            "token2wav-gguf/encoder.gguf",
+            "token2wav-gguf/flow_extra.gguf",
+            "token2wav-gguf/flow_matching.gguf",
+            "token2wav-gguf/prompt_cache.gguf",
+            "tts/MiniCPM-o-5_5-projector-F16.gguf",
+            "tts/MiniCPM-o-5_5-tts-F16.gguf"
+          ]
+        }
+      ]
+    }
+  ],
+  "options": [
+    {
+      "name": "--minicpmo-voice",
+      "type": "path",
+      "commands": [
+        "serve asr"
+      ],
+      "providers": [
+        "minicpmo-realtime"
+      ],
+      "help": "Reference WAV for continuous speech on /v1/realtime"
+    }
+  ]
+}

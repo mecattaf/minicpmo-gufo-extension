@@ -1,0 +1,15 @@
+session.created
+continuous duplex takes input_audio_buffer.append and responds automatically
+continuous duplex takes input_audio_buffer.append and responds automatically
+audio must be base64 PCM16 (mono, 24 kHz)
+5.930s  24000 samples   Hello,
+7.037s  48000 samples   Hello, I can hear you.
+7.756s  72000 samples   Hello, I can hear you. One,
+8.927s  96000 samples   Hello, I can hear you. One, two, three,
+10.339s  120000 samples   Hello, I can hear you. One, two, three, four,
+11.012s  144000 samples   Hello, I can hear you. One, two, three, four, five,
+11.712s  168000 samples   Hello, I can hear you. One, two, three, four, five, six,
+12.893s  192000 samples   Hello, I can hear you. One, two, three, four, five, six, seven, eight,
+13.690s  216000 samples   Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine,
+14.881s  240000 samples   Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.
+15.586s  254400 samples   Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.

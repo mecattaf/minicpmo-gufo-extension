@@ -1,0 +1,101 @@
+--- a/ggml/src/ggml-hip/CMakeLists.txt
++++ b/ggml/src/ggml-hip/CMakeLists.txt
+@@ -155,3 +155,13 @@
+ endif()
+ 
+ target_link_libraries(ggml-hip PRIVATE ggml-base hip::host roc::rocblas roc::hipblas)
++
++if (GUFO_SOURCE_DIR)
++    set(tier "${GUFO_SOURCE_DIR}/src/families/qwen/qwen4exp_mmq")
++    add_subdirectory("${tier}" gufo_qwen4)
++    target_include_directories(gufo_qwen_qwen4exp_mmq PRIVATE
++        "${GUFO_SOURCE_DIR}" "${GUFO_SOURCE_DIR}/include")
++    target_link_libraries(ggml-hip PRIVATE $<LINK_ONLY:gufo_qwen_qwen4exp_mmq>)
++    set_property(SOURCE ../ggml-cuda/ggml-cuda.cu APPEND PROPERTY
++        COMPILE_DEFINITIONS GUFO_MMQ_HEADER="${tier}/qwen4exp_mmq.h")
++endif()
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -598,6 +598,48 @@
+ // destroying a cuBLAS handle while a graph is being captured in a different thread can result in a CUDA error
+ // this lock is used to ensure that no cuBLAS handle is destroyed while a graph is being captured
+ 
++#ifdef GUFO_MMQ_HEADER
++#include GUFO_MMQ_HEADER
++
++// Only one-token, 256-expert, top-8 routes. Leave wider prefills on GGML.
++static bool gufo_moe(ggml_backend_cuda_context & ctx, const ggml_tensor * w,
++                     const ggml_tensor * x, const ggml_tensor * ids, ggml_tensor * out,
++                     const ggml_tensor * gate = nullptr) {
++    static const bool enabled = std::getenv("MCPMO_DISABLE_GUFO_MMQ") == nullptr;
++    if (!enabled || !ids || ctx.device != 0 ||
++        ggml_cuda_info().devices[0].cc != GGML_CUDA_CC_OFFSET_AMD + 0x1151 ||
++        ids->type != GGML_TYPE_I32 || ids->ne[0] != 8 || ggml_nelements(ids) != 8 ||
++        w->ne[2] != 256 || w->ne[3] != 1 || x->type != GGML_TYPE_F32 || out->type != GGML_TYPE_F32 ||
++        !ggml_is_contiguous(w) || !ggml_is_contiguous(x) || !ggml_is_contiguous(ids) ||
++        !ggml_is_contiguous(out) || out->ne[1] != 8 || out->ne[2] != 1 || out->ne[3] != 1 ||
++        x->ne[2] != 1 || x->ne[3] != 1 || x->ne[0] != w->ne[0] || out->ne[0] != w->ne[1] ||
++        (w->type != GGML_TYPE_Q4_K && w->type != GGML_TYPE_Q8_0 && w->type != GGML_TYPE_Q6_K)) {
++        return false;
++    }
++    if (gate) {
++        if (w->ne[0] != 2048 || w->ne[1] != 512 || x->ne[1] != 1 ||
++            gate->type != w->type || !ggml_are_same_shape(w, gate) || !ggml_is_contiguous(gate) ||
++            ggml_get_glu_op(out) != GGML_GLU_OP_SWIGLU || ggml_get_op_params_i32(out, 1)) return false;
++    } else if (w->ne[0] != 512 || w->ne[1] != 2048 || x->ne[1] != 8) {
++        return false;
++    }
++    static const bool ready = qwen4exp_mmq_init(0) == 0;
++    GGML_ASSERT(ready);
++    const auto * input = static_cast<const float *>(x->data);
++    const auto * route = static_cast<const int32_t *>(ids->data);
++    auto * result = static_cast<float *>(out->data);
++    const int rc = gate
++        ? qwen4exp_mmq_moe_gated_vec(w->type, gate->data, w->data, input, route, result, 512, 2048, 1, 256, 8, ctx.stream())
++        : qwen4exp_mmq_moe_vec(w->type, w->data, input, route, result, 2048, 512, 8, 256, 1, ctx.stream());
++    GGML_ASSERT(rc == 0);
++    static std::atomic<bool> reported[2]{};
++    if (!reported[gate != nullptr].exchange(true)) {
++        fprintf(stderr, "MiniCPM-o: Gufo Qwen4 gfx1151 MoE %s active\n", gate ? "SwiGLU" : "down");
++    }
++    return true;
++}
++#endif
++
+ static std::mutex ggml_cuda_lock;
+ static std::condition_variable ggml_cuda_lock_cv;
+ static std::atomic<int> ggml_cuda_lock_counter;
+@@ -612,6 +654,9 @@
+     for (int i = 0; i < GGML_CUDA_MAX_DEVICES; ++i) {
+         for (int j = 0; j < GGML_CUDA_MAX_STREAMS; ++j) {
+             if (streams[i][j] != nullptr) {
++#ifdef GUFO_MMQ_HEADER
++                qwen4exp_mmq_release_stream(streams[i][j]);
++#endif
+                 CUDA_CHECK(cudaStreamDestroy(streams[i][j]));
+             }
+         }
+@@ -2650,6 +2695,9 @@
+ 
+     const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+ 
++#ifdef GUFO_MMQ_HEADER
++    if (gufo_moe(ctx, src0, src1, ids, dst)) return;
++#endif
+     // [TAG_MUL_MAT_ID_CUDA_GRAPHS]
+     if (src1->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32) {
+         static_assert(MMVQ_MAX_BATCH_SIZE == MMVF_MAX_BATCH_SIZE);
+@@ -4187,6 +4235,13 @@
+             const ggml_tensor * src1 = up->src[1];
+             const ggml_tensor * ids  = up->src[2];
+ 
++#ifdef GUFO_MMQ_HEADER
++            if (gufo_moe(*cuda_ctx, src0, src1, ids, glu, gate->src[0])) {
++                fused_mul_mat_vec = true;
++                fused_node_count = 3;
++                break;
++            }
++#endif
+             if (ggml_cuda_should_fuse_mul_mat_vec_f(up)) {
+                 ggml_cuda_mm_fusion_args_host fusion_data{};
+                 fusion_data.gate   = gate->src[0];

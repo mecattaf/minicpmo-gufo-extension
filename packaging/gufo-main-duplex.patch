@@ -1,0 +1,314 @@
+--- a/docs/server/audio.md
++++ b/docs/server/audio.md
+@@ -66,6 +66,32 @@
+ 
+ Messages are limited to 4 MiB, and queued input to 8 MiB or 128 messages.
+ 
++### Continuous duplex
++
++If the provider documents **continuous duplex**, the model listens while it
++speaks and decides when to answer. Connect to `/v1/realtime` without
++`intent`. After `session.created`, keep sending mono 24 kHz signed 16-bit
++little-endian PCM, including silence. Each append holds base64 audio. For
++example, these three silent samples show the wire format.
++
++```json
++{"type":"input_audio_buffer.append","audio":"AAAAAAAA"}
++```
++
++Leave `audio.input.turn_detection` and `audio.input.transcription` at their
++default `null`. The model can listen through several appends without sending
++anything. Read replies concurrently. Each output unit runs from
++`response.created` to `response.done`. Play the base64
++`response.output_audio.delta` chunks in the same PCM format and read
++`response.output_audio_transcript.delta` for text. Keep sending audio
++throughout playback.
++
++`response.cancel` asks the model to stop the active reply.
++`input_audio_buffer.clear` drops buffered input. Manual commits,
++`response.create` and `conversation.item.create` return an error event.
++Follow the provider's limit on samples per append. The browser page at
++`/voice` uses turn-based controls.
++
+ ## Speech synthesis
+ 
+ `POST /v1/audio/speech` takes `model`, `input`, `voice`, `response_format`,
+--- a/docs/internal/server.md
++++ b/docs/internal/server.md
+@@ -818,6 +818,23 @@
+ `realtime` subprotocol a client offers. `GET /voice`, served when the model
+ holds conversations, is a browser client for it. Event-level behavior is
+ documented by the model's provider (for example the LFM3-Audio extension).
++
++A [continuous duplex](../server/audio.md#continuous-duplex) provider returns
++an engaged value from `VoiceConversation::duplex_reply_ready()` throughout the
++connection. The default `std::nullopt` keeps turn-based handling. The worker
++calls `AppendAudio` with each validated append, then checks the result.
++`false` keeps listening. `true` starts one ordinary response with the current
++session settings. The worker finishes `Respond` before applying the next
++event. The reader keeps accepting input within the socket queue limits.
++The provider owns its partial samples and must bound that buffer. The
++120-second cumulative turn limit applies to a single append here, subject
++to the smaller WebSocket message limit and any provider limit.
++
++Only a running `Respond` can observe `response.cancel`. Providers should
++bound work inside `AppendAudio` because that call has no cancellation
++callback. The client can clear partial audio but cannot retract audio that
++the model has processed. Invalid appends produce an error event and never
++start a response. An unsupported session update leaves the settings intact.
+ 
+ `POST /v1/systemone` (`gufo serve decision`) answers one JSON decision
+ request with the loaded model; a `model` field, when present, must name it.
+--- a/src/ext/asr.hpp
++++ b/src/ext/asr.hpp
+@@ -238,6 +238,14 @@
+     *error = "this conversation cannot delete items";
+     return false;
+   }
++  /// nullopt keeps client or VAD turn boundaries. For continuous duplex,
++  /// AppendAudio consumes all input including silence, with no CommitAudio.
++  /// Return true after an append to send a reply immediately through Respond,
++  /// false to keep listening. Remain in the chosen mode for the session.
++  [[nodiscard]] virtual std::optional<bool> duplex_reply_ready()
++      const noexcept {
++    return std::nullopt;
++  }
+ };
+ 
+ /// Abstract capability runner for speech recognition models.
+--- a/src/protocol/realtime_voice/src/session.rs
++++ b/src/protocol/realtime_voice/src/session.rs
+@@ -125,6 +125,11 @@
+ 
+ pub trait Host {
+     fn send_event(&mut self, json: &str) -> bool;
++    /// None for turn-based conversations. A continuous provider reports
++    /// whether the last append produced output ready for Respond.
++    fn duplex_reply_ready(&self) -> Option<bool> {
++        None
++    }
+     fn configure(&mut self, settings: &Settings) -> Result<(), String>;
+     fn on_vad_settings(&mut self, vad: Option<VadSettings>);
+     /// `record`: the host keeps the turn's audio for `transcribe_turn`.
+@@ -772,6 +777,18 @@
+             .as_object()
+             .ok_or_else(|| DispatchError::Protocol("event must be an object".to_string()))?;
+         let kind = member_str(obj, "type");
++        let duplex = host.duplex_reply_ready().is_some();
++        if duplex
++            && matches!(
++                kind,
++                "input_audio_buffer.commit" | "response.create" | "conversation.item.create"
++            )
++        {
++            return Err(DispatchError::Protocol(
++                "continuous duplex takes input_audio_buffer.append and responds automatically"
++                    .to_string(),
++            ));
++        }
+         match kind {
+             "session.update" => {
+                 check_members(obj, &["type", "event_id", "session"], "event")?;
+@@ -912,6 +929,12 @@
+                         set_member(next_obj, name, value.clone());
+                     }
+                 }
++                if duplex && (vad.is_some() || transcription.is_some()) {
++                    return Err(DispatchError::Protocol(
++                        "continuous duplex requires null turn_detection and transcription"
++                            .to_string(),
++                    ));
++                }
+                 if settings.reasoning && settings.audio_output {
+                     return Err(DispatchError::Protocol(
+                         "reasoning applies to text output_modalities".to_string(),
+@@ -1037,6 +1060,16 @@
+                 check_members(obj, &["type", "event_id", "audio"], "event")?;
+                 let pcm = decode_audio_pcm(obj.get("audio"))?;
+                 self.append_pcm(state, &pcm, audio_open, host)?;
++                if duplex {
++                    // There is no uncommitted turn. The provider owns any
++                    // partial unit and retains it across response boundaries.
++                    state.turn_samples = 0;
++                    if host.duplex_reply_ready() == Some(true) {
++                        let settings = state.settings.clone();
++                        self.begin_response(state, settings, None);
++                        return Ok(true);
++                    }
++                }
+                 Ok(false)
+             }
+             "input_audio_buffer.clear" => {
+@@ -2061,9 +2094,14 @@
+         delete_fails: bool,
+         recorded_bytes: usize,
+         no_response_options: bool,
++        duplex_ready: Option<bool>,
+     }
+ 
+     impl Host for FakeHost {
++        fn duplex_reply_ready(&self) -> Option<bool> {
++            self.duplex_ready
++        }
++
+         fn send_event(&mut self, json: &str) -> bool {
+             self.events.push(json.to_string());
+             true
+@@ -2146,6 +2184,8 @@
+             encode_base64(&vec![1u8; bytes])
+         )
+     }
++
++    mod duplex;
+ 
+     // Open WebUI 0.13 voice calls: input transcription, a voice, server turn
+     // detection that waits for response.create, and deletion of rejected
+--- a/src/serving/audio/src/voice_socket.rs
++++ b/src/serving/audio/src/voice_socket.rs
+@@ -564,6 +564,14 @@
+         self.shared.send(json)
+     }
+ 
++    fn duplex_reply_ready(&self) -> Option<bool> {
++        let check = self.model.table().duplex_reply_ready?;
++        let mut ready = false;
++        // SAFETY: as `Model` says; the output lives through this call.
++        let duplex = unsafe { check(self.model.handle(), &raw mut ready) };
++        duplex.then_some(ready)
++    }
++
+     fn configure(&mut self, settings: &Settings) -> Result<(), String> {
+         let model = self.model;
+         if !settings.voice.is_empty() {
+--- a/src/serving/audio/model/cpp/asr_model.cpp
++++ b/src/serving/audio/model/cpp/asr_model.cpp
+@@ -318,6 +318,11 @@
+     });
+   };
+   table.respond = Respond;
++  table.duplex_reply_ready = [](void* conversation, bool* ready) noexcept {
++    const auto state = ConversationOf(conversation).duplex_reply_ready();
++    *ready = state.value_or(false);
++    return state.has_value();
++  };
+ }
+ 
+ }  // namespace
+--- a/src/serving/audio/model/src/lib.rs
++++ b/src/serving/audio/model/src/lib.rs
+@@ -247,6 +247,8 @@
+             out: *const GufoAudioModelOut,
+         ) -> bool,
+     >,
++    pub duplex_reply_ready:
++        Option<unsafe extern "C" fn(conversation: *mut c_void, ready: *mut bool) -> bool>,
+ }
+ 
+ impl GufoAsrModel {
+@@ -285,6 +287,7 @@
+         add_tool_outputs: None,
+         delete_user_turn: None,
+         respond: None,
++        duplex_reply_ready: None,
+     };
+ }
+ 
+--- a/src/serving/audio/model/include/gufo/audio_model.h
++++ b/src/serving/audio/model/include/gufo/audio_model.h
+@@ -213,6 +213,9 @@
+                   const GufoAudioConversationSettings* settings,
+                   const GufoAudioReplyEvents* events, GufoAudioReply* reply,
+                   const GufoAudioModelOut* out);
++  /* Returns true for provider-driven duplex. In that case ready receives
++   * whether the most recent append produced a reply. */
++  bool (*duplex_reply_ready)(void* conversation, bool* ready);
+ } GufoAsrModel;
+ 
+ typedef enum GufoTtsVariant {
+--- /dev/null
++++ b/include/gufo/ext/changes/0.3/voice-continuous-duplex.md
+@@ -0,0 +1,13 @@
++# Provider-driven duplex conversations
++
++VoiceConversation::duplex_reply_ready() defaults to nullopt, retaining
++turn-based operation. An engaged value selects continuous audio input for
++the lifetime of this conversation. The provider consumes every append,
++including silence, and returns true when Respond should stream output.
++The host invokes Respond before the next append and keeps reading the
++socket during inference. A reply is one unit of model output.
++
++The client sends mono PCM16 at 24 kHz with input_audio_buffer.append.
++Server VAD, transcription, manual commits and response.create are incompatible
++with provider-driven timing. The client can clear partial input and cancel
++an active response. Providers must be rebuilt against the new header.
+--- /dev/null
++++ b/src/protocol/realtime_voice/src/session/tests/duplex.rs
+@@ -0,0 +1,68 @@
++use super::*;
++
++#[test]
++fn continuous_duplex_rejects_turns_and_bad_audio_without_losing_input() {
++    let session = Session::new("duplex".into(), "voice".into());
++    let mut host = FakeHost { duplex_ready: Some(false), ..FakeHost::default() };
++    for message in [
++        r#"{"type":"session.update","session":{"audio":{"input":{"turn_detection":{"type":"server_vad"}}}}}"#,
++        r#"{"type":"session.update","session":{"audio":{"input":{"transcription":{}}}}}"#,
++        r#"{"type":"input_audio_buffer.commit"}"#,
++        r#"{"type":"response.create"}"#,
++        r#"{"type":"conversation.item.create","item":{"type":"message","role":"user"}}"#,
++    ] {
++        assert_eq!(session.handle_client_event(message.as_bytes(), false, &mut host), Ok(false));
++        assert_eq!(event_types(&host), ["error"]);
++        assert!(host.events[0].contains("continuous duplex"));
++        host.events.clear();
++    }
++    assert!(host.vad_updates.is_empty());
++    assert!(host.configured.is_empty());
++    let update = br#"{"type":"session.update","session":{"audio":{"input":{"turn_detection":null,"transcription":null}}}}"#;
++    assert_eq!(session.handle_client_event(update, false, &mut host), Ok(false));
++    assert_eq!(event_types(&host), ["session.updated"]);
++    let append = append_event(4800);
++    assert_eq!(session.handle_client_event(append.as_bytes(), false, &mut host), Ok(false));
++    let bad = br#"{"type":"input_audio_buffer.append","audio":"AQ==","event_id":"odd"}"#;
++    assert_eq!(session.handle_client_event(bad, true, &mut host), Ok(false));
++    assert_eq!(event_types(&host), ["session.updated", "error"]);
++    assert!(host.events[1].contains("odd"));
++    assert_eq!(host.audio_bytes, 4800);
++    assert_eq!(session.handle_client_event(append.as_bytes(), true, &mut host), Ok(false));
++    assert_eq!(host.audio_bytes, 9600);
++    assert_eq!(host.committed_calls, 0);
++}
++
++#[test]
++fn continuous_duplex_responds_without_commits() {
++    let session = Session::new("duplex".into(), "voice".into());
++    let mut host = FakeHost { duplex_ready: Some(false), ..FakeHost::default() };
++    let append = append_event(4800);
++    assert!(host.events.is_empty());
++    assert_eq!(session.handle_client_event(append.as_bytes(), false, &mut host), Ok(false));
++    host.duplex_ready = Some(true);
++    assert_eq!(session.handle_client_event(append.as_bytes(), true, &mut host), Ok(true));
++    let mut send = |event: &str| host.send_event(event);
++    session.response_start(&mut send).unwrap();
++    session.response_audio(&[0, 0], &mut send).unwrap();
++    session
++        .response_finish(
++            &ResponseOutcome {
++                ok: true,
++                cancelled: false,
++                incomplete: false,
++                input_tokens: 1,
++                output_tokens: 1,
++                calls: Vec::new(),
++                failure: String::new(),
++            },
++            &mut send,
++        )
++        .unwrap();
++    assert!(host.events.iter().any(|e| event_type(e) == "response.output_audio.delta"));
++    host.duplex_ready = Some(false);
++    assert_eq!(session.handle_client_event(append.as_bytes(), false, &mut host), Ok(false));
++    assert_eq!(host.committed_calls, 0);
++    assert_eq!(host.audio_bytes, 14400);
++    assert_eq!(session.state.lock().unwrap().turn_samples, 0);
++}

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Receive 16 kHz PCM16 on stdin and send 24 kHz PCM16 to stdout.
+# Keep diagnostics (including engine output) off the audio channel.
+set -euo pipefail
+weights=${1:?pass the directory containing the GGUFs and assets}
+quant=${2:-Q4_K_M}
+case "$quant" in
+  Q4_K_M|Q8_0) ;;
+  *) echo 'choose Q4_K_M or Q8_0' >&2; exit 2 ;;
+esac
+"${GUFO:-gufo}" speak --mode chat --context 8192 \
+  --model "$weights/MiniCPM-o-5_5-$quant.gguf" \
+  --voice "${VOICE:-$weights/assets/ref_audio_en_16k.wav}" \
+  --audio - --output /dev/fd/3 3>&1 1>&2 | cat

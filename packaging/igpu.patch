@@ -1,0 +1,68 @@
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -2820,7 +2820,7 @@
+ 
+ #ifdef GGML_USE_CUDA
+     if (use_cuda) {
+-        w.backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_GPU, NULL);
++        w.backend = ggml_backend_init_best();
+         if (!w.backend) {
+             w.backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_CPU, NULL);
+         }
+@@ -2950,7 +2950,7 @@
+ 
+ #ifdef GGML_USE_CUDA
+     if (use_cuda) {
+-        model.backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_GPU, NULL);
++        model.backend = ggml_backend_init_best();
+         if (!model.backend) {
+             model.backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_CPU, NULL);
+         }
+@@ -2970,6 +2970,7 @@
+         ggml_backend_cpu_set_n_threads(model.backend, 1);
+     }
+ 
++    LOG_INF("Projector: using %s backend\n", ggml_backend_name(model.backend));
+     model.buf_type = ggml_backend_get_default_buffer_type(model.backend);
+     model.w = w;
+     model.initialized = true;
+@@ -6407,6 +6408,9 @@
+         return;
+     }
+     ggml_backend_reg_t reg = ggml_backend_reg_by_name("CUDA");
++    if (reg == nullptr) {
++        reg = ggml_backend_reg_by_name("ROCm");
++    }
+     if (reg == nullptr) {
+         return;
+     }
+--- a/tools/omni/audition.cpp
++++ b/tools/omni/audition.cpp
+@@ -247,6 +247,7 @@
+             }
+             if (!backend) {
+                 backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_GPU, nullptr);
++                backend = backend ? backend : ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU, nullptr);
+             }
+         }
+ 
+@@ -326,6 +327,7 @@
+             }
+             if (!backend) {
+                 backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_GPU, nullptr);
++                backend = backend ? backend : ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU, nullptr);
+             }
+         }
+ 
+--- a/tools/omni/token2wav/causal-vocoder.cpp
++++ b/tools/omni/token2wav/causal-vocoder.cpp
+@@ -494,7 +494,8 @@
+     using setter_t = void (*)(ggml_backend_t, bool);
+     auto setter = reg ? (setter_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_cuda_set_conv_transpose_1d_ranged")
+                       : nullptr;
+-    if (setter && ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_GPU) {
++    if (setter && (ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_GPU ||
++                   ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_IGPU)) {
+         setter(backend, true);
+     }
+ }
