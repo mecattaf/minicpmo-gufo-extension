@@ -6,6 +6,8 @@ import base64
 import json
 import time
 import wave
+from pathlib import Path
+from timeline import Playback
 from websockets.asyncio.client import connect
 
 
@@ -13,7 +15,9 @@ async def replay(args):
     with wave.open(args.input, 'rb') as f:
         if f.getparams()[:3] != (1, 2, 24000):
             raise ValueError("Expected 24 kHz mono PCM16")
-        pcm = f.readframes(f.getnframes()) + bytes(48000 * args.tail)
+        utterance = bytes(args.lead_ms * 48) + f.readframes(f.getnframes())
+        pcm = utterance + bytes(48000 * args.tail)
+    playback = Playback()
     async with connect(args.url, open_timeout=120, proxy=None) as conn:
         async def receive():
             return json.loads(await asyncio.wait_for(conn.recv(), 120))
@@ -41,6 +45,7 @@ async def replay(args):
         sender = asyncio.create_task(caller())
         text = []
         completed = 0
+        responses = []
         with wave.open(args.output, "wb") as out:
             out.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
             while True:
@@ -50,21 +55,30 @@ async def replay(args):
                     if sender.done() and time.monotonic() - start > len(pcm)/48000 + 2:
                         break
                     continue
+                elapsed = time.monotonic() - start
                 kind = event["type"]
                 if kind == "error":
                     raise RuntimeError(event)
                 if kind == "response.output_audio.delta":
-                    out.writeframesraw(base64.b64decode(event["delta"], validate=True))
+                    audio = base64.b64decode(event["delta"], validate=True)
+                    playback.append(elapsed, audio)
+                    out.writeframesraw(audio)
                 elif kind == "response.output_audio_transcript.delta":
                     text.append(event["delta"])
                 elif kind == "response.done":
                     if event["response"]["status"] != "completed":
                         raise RuntimeError(event)
+                    responses.append({"done_s": elapsed, "samples": out.getnframes(),
+                                      "transcript": "".join(text)})
                     completed += 1
                     print(f"{time.monotonic()-start:.3f}s  {out.getnframes()} samples  {''.join(text)}", flush=True)
             await sender
             if not completed or not out.getnframes() or not text:
                 raise RuntimeError("No complete speech response")
+        if args.timeline:
+            report = playback.summary(utterance)
+            report.update(lead_ms=args.lead_ms, transcript="".join(text), responses=responses)
+            Path(args.timeline).write_text(json.dumps(report, indent=2) + "\n")
 
 
 if __name__ == "__main__":
@@ -73,4 +87,9 @@ if __name__ == "__main__":
     p.add_argument("--input", required=True)
     p.add_argument("--output", required=True)
     p.add_argument("--tail", type=int, default=13)
-    asyncio.run(replay(p.parse_args()))
+    p.add_argument("--timeline", help="save a JSON playout estimate for one utterance")
+    p.add_argument("--lead-ms", type=int, default=0, help="prepend silence before the caller")
+    args = p.parse_args()
+    if args.lead_ms < 0 or args.tail < 0:
+        p.error("lead-ms and tail must be nonnegative")
+    asyncio.run(replay(args))

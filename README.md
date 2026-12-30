@@ -11,22 +11,35 @@ It registers `minicpmo-duplex` for `gufo speak --mode chat` and
 weights and one persistent conversation per stream. No separate inference
 server, Python model runtime or cloud account is needed.
 
+**Hear the interruption** — [Q4_K_M](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/duplex-q4.wav)
+and [Q8_0](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/duplex-q8.wav).
+At eight seconds the synthetic caller cuts in to ask about France.
+The stereo renders preserve the measured WebSocket output timing and
+overlap. The caller is louder on the left and the model on the right.
+Both voices are synthetic. Playback assumes no extra device buffering.
+
 ## Choose weights
 
 Start with **Q4_K_M** for interactive speech. On a Radeon 8060S with
 128 GB shared memory, both standard GGUFs counted through ten and handled
 a spoken interruption asking for the capital of France.
 
-| Official decoder | Disk including optional vision file | Median decode tok/s | Median first sound after caller |
+| Official decoder | Disk including optional vision file | Median decode tok/s | Median first audio buffer after WAV |
 | --- | ---: | ---: | ---: |
 | Q4_K_M | 22.97 GiB | 51.95 | 600 ms |
 | Q8_0 | 37.63 GiB | 40.46 | 646 ms |
 
-Three paced CLI replays per quant. First sound excludes model load.
-The slowest Q4 run took 1.21 s to first sound. Both models occasionally
+Three paced CLI replays per quant. These buffer times exclude model load and playback.
+The slowest Q4 run took 1.21 s to the first audio buffer. Both models occasionally
 exceeded the one-second processing budget. See the [runs, control and
 method](bench/README.md) for per-unit measurements and transcripts.
 This short conversation does not establish a general quality ranking.
+
+On a separate [WebSocket timing test](bench/CONVERSATION.md), the median
+gap from caller speech end to first audible reply was **1.70 s for Q4 and
+1.89 s for Q8** over four start offsets. Use those gaps to judge
+responsiveness. Both models can sustain a conversation and both still
+take time to yield when interrupted.
 
 ## Install
 

@@ -15,7 +15,7 @@ Token2Wav stack. Both counted through ten in every replay. Q8 spoke faster
 and acknowledged the caller before counting. Q4 took 9.28 seconds of speech
 and Q8 took 5.92 seconds. The speech durations reflect different pacing.
 
-| Run | LLM decode tok/s | First audible ms after input | Unit p95 ms | Units >1 s / 17 |
+| Run | LLM decode tok/s | First buffer ms after WAV | Unit p95 ms | Units >1 s / 17 |
 | --- | ---: | ---: | ---: | ---: |
 | Q4 | 31.94 | 1211 | 1510 | 3 |
 | Q4 b | 51.98 | 599 | 964 | 0 |
@@ -29,7 +29,7 @@ and Q8 took 5.92 seconds. The speech durations reflect different pacing.
 | Q8 off b | 41.13 | 639 | 1037 | 1 |
 
 The first six rows use the Gufo Qwen4 expert paths. Median per-run rates
-are 51.95 and 40.46 tok/s. Median first sound is 600 and 646 ms.
+are 51.95 and 40.46 tok/s. Median first audio buffer is 600 and 646 ms.
 Q4 is the starting choice for interactive use. The slow first Q4 run
 matters for tail latency. Neither variant consistently finishes every
 one-second unit in time. Keep listening during output.
@@ -45,7 +45,7 @@ The counts (30 for Q4 and 34 for Q8) are llama.cpp single-token evaluations
 including control tokens, divided by their own evaluation time for tok/s.
 This excludes multi-token prefill and speech generation. `total_ms` includes
 the audio path through PCM availability. With 17 samples, nearest-rank p95
-is the maximum. First sound is when the reader sees an output buffer with
+is the maximum. First buffer time is when the reader sees an output buffer with
 absolute peak at least 256, relative to the end of the 4.902 s WAV.
 It excludes model initialization, sound-device buffering and network delay.
 

@@ -1,0 +1,78 @@
+{
+  "caller_last_active_s": 5.012791666666667,
+  "first_sound_s": 6.8758557922759405,
+  "gap_ms": 1863.06,
+  "max_starved_ms": 0,
+  "peak_queued_ms": 124.34,
+  "chunks": [
+    {
+      "arrival_s": 6.587272458942607,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 6.8758557922759405,
+      "sound_end_s": 7.572564125609274
+    },
+    {
+      "arrival_s": 7.5088775779586285,
+      "samples": 24000,
+      "queue_s": 0.07839488098397851,
+      "starved_s": 0,
+      "sound_start_s": 7.71523079227594,
+      "sound_end_s": 8.587272458942607
+    },
+    {
+      "arrival_s": 8.519916409859434,
+      "samples": 24000,
+      "queue_s": 0.06735604908317327,
+      "starved_s": 0,
+      "sound_start_s": 8.58735579227594,
+      "sound_end_s": 9.585939125609274
+    },
+    {
+      "arrival_s": 9.566651036962867,
+      "samples": 24000,
+      "queue_s": 0.020621421979740262,
+      "starved_s": 0,
+      "sound_start_s": 9.588564125609274,
+      "sound_end_s": 10.587272458942607
+    },
+    {
+      "arrival_s": 10.462934348033741,
+      "samples": 25920,
+      "queue_s": 0.12433811090886593,
+      "starved_s": 0,
+      "sound_start_s": 10.587272458942607,
+      "sound_end_s": 11.475355792275941
+    }
+  ],
+  "lead_ms": 500,
+  "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+  "responses": [
+    {
+      "done_s": 6.587766730925068,
+      "samples": 24000,
+      "transcript": " One, two,"
+    },
+    {
+      "done_s": 7.509185588918626,
+      "samples": 48000,
+      "transcript": " One, two, three, four,"
+    },
+    {
+      "done_s": 8.52009383495897,
+      "samples": 72000,
+      "transcript": " One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.5669714610558,
+      "samples": 96000,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 10.463491349015385,
+      "samples": 121920,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    }
+  ]
+}

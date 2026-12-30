@@ -1,0 +1,156 @@
+{
+  "caller_last_active_s": 4.512791666666667,
+  "first_sound_s": 5.913244589274128,
+  "gap_ms": 1400.45,
+  "max_starved_ms": 294.22,
+  "peak_queued_ms": 604.83,
+  "chunks": [
+    {
+      "arrival_s": 5.504411255940795,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.913244589274128,
+      "sound_end_s": 6.504411255940795
+    },
+    {
+      "arrival_s": 6.595451456960291,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.09104020101949573,
+      "sound_start_s": 6.595451456960291,
+      "sound_end_s": 7.595451456960291
+    },
+    {
+      "arrival_s": 7.545137556036934,
+      "samples": 24000,
+      "queue_s": 0.050313900923356414,
+      "starved_s": 0,
+      "sound_start_s": 7.595493123626957,
+      "sound_end_s": 8.59545145696029
+    },
+    {
+      "arrival_s": 8.497131748124957,
+      "samples": 24000,
+      "queue_s": 0.09831970883533359,
+      "starved_s": 0,
+      "sound_start_s": 8.59545145696029,
+      "sound_end_s": 9.59545145696029
+    },
+    {
+      "arrival_s": 9.88967619696632,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.2942247400060296,
+      "sound_start_s": 9.88967619696632,
+      "sound_end_s": 10.887134530299655
+    },
+    {
+      "arrival_s": 10.48779911105521,
+      "samples": 24000,
+      "queue_s": 0.40187708591111004,
+      "starved_s": 0,
+      "sound_start_s": 11.179259530299653,
+      "sound_end_s": 11.613509530299654
+    },
+    {
+      "arrival_s": 11.50939360493794,
+      "samples": 24000,
+      "queue_s": 0.38028259202837944,
+      "starved_s": 0,
+      "sound_start_s": 11.939759530299654,
+      "sound_end_s": 12.88967619696632
+    },
+    {
+      "arrival_s": 12.472794540924951,
+      "samples": 24000,
+      "queue_s": 0.41688165604136884,
+      "starved_s": 0,
+      "sound_start_s": 12.889717863632987,
+      "sound_end_s": 13.88942619696632
+    },
+    {
+      "arrival_s": 13.454668454127386,
+      "samples": 24000,
+      "queue_s": 0.43500774283893406,
+      "starved_s": 0,
+      "sound_start_s": 13.88980119696632,
+      "sound_end_s": 14.604592863632988
+    },
+    {
+      "arrival_s": 14.509542864048854,
+      "samples": 24000,
+      "queue_s": 0.38013333291746676,
+      "starved_s": 0,
+      "sound_start_s": 15.027092863632987,
+      "sound_end_s": 15.88967619696632
+    },
+    {
+      "arrival_s": 15.284844747046009,
+      "samples": 14400,
+      "queue_s": 0.6048314499203116,
+      "starved_s": 0,
+      "sound_start_s": 15.88967619696632,
+      "sound_end_s": 16.272342863632986
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten.",
+  "responses": [
+    {
+      "done_s": 5.504934021970257,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.595617080107331,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you."
+    },
+    {
+      "done_s": 7.545343364123255,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 8.497410814044997,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three,"
+    },
+    {
+      "done_s": 9.889950023032725,
+      "samples": 120000,
+      "transcript": " Hello, I can hear you. One, two, three, four,"
+    },
+    {
+      "done_s": 10.48912390996702,
+      "samples": 144000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five,"
+    },
+    {
+      "done_s": 11.509643366094679,
+      "samples": 168000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six,"
+    },
+    {
+      "done_s": 12.472915488993749,
+      "samples": 192000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight,"
+    },
+    {
+      "done_s": 13.455125235021114,
+      "samples": 216000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine,"
+    },
+    {
+      "done_s": 14.509981110924855,
+      "samples": 240000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 15.285519700031728,
+      "samples": 254400,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten."
+    }
+  ]
+}

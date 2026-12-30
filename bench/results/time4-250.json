@@ -1,0 +1,78 @@
+{
+  "caller_last_active_s": 4.762791666666667,
+  "first_sound_s": 6.798879234315207,
+  "gap_ms": 2036.09,
+  "max_starved_ms": 388.08,
+  "peak_queued_ms": 31.46,
+  "chunks": [
+    {
+      "arrival_s": 6.510295900981873,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 6.798879234315207,
+      "sound_end_s": 7.510295900981873
+    },
+    {
+      "arrival_s": 7.478836438851431,
+      "samples": 24000,
+      "queue_s": 0.03145946213044226,
+      "starved_s": 0,
+      "sound_start_s": 7.510295900981873,
+      "sound_end_s": 8.422670900981874
+    },
+    {
+      "arrival_s": 8.515962705016136,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.005666804034262896,
+      "sound_start_s": 8.519879371682803,
+      "sound_end_s": 9.493962705016136
+    },
+    {
+      "arrival_s": 9.510611231904477,
+      "samples": 24000,
+      "queue_s": 0.005351473111659288,
+      "starved_s": 0,
+      "sound_start_s": 9.542337705016136,
+      "sound_end_s": 10.515962705016136
+    },
+    {
+      "arrival_s": 10.904046509880573,
+      "samples": 30720,
+      "queue_s": 0.0,
+      "starved_s": 0.3880838048644364,
+      "sound_start_s": 10.904046509880573,
+      "sound_end_s": 12.062963176547239
+    }
+  ],
+  "lead_ms": 250,
+  "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+  "responses": [
+    {
+      "done_s": 6.511055112816393,
+      "samples": 24000,
+      "transcript": " One, two,"
+    },
+    {
+      "done_s": 7.479036856908351,
+      "samples": 48000,
+      "transcript": " One, two, three, four,"
+    },
+    {
+      "done_s": 8.516165367793292,
+      "samples": 72000,
+      "transcript": " One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.510784908896312,
+      "samples": 96000,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 10.904787367908284,
+      "samples": 126720,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    }
+  ]
+}

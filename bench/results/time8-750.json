@@ -1,0 +1,78 @@
+{
+  "caller_last_active_s": 5.262791666666667,
+  "first_sound_s": 6.976492038312679,
+  "gap_ms": 1713.7,
+  "max_starved_ms": 105.11,
+  "peak_queued_ms": 265.04,
+  "chunks": [
+    {
+      "arrival_s": 6.567908704979345,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 6.976492038312679,
+      "sound_end_s": 7.567908704979345
+    },
+    {
+      "arrival_s": 7.641672597965226,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.07376389298588037,
+      "sound_start_s": 7.641672597965226,
+      "sound_end_s": 8.641672597965226
+    },
+    {
+      "arrival_s": 8.746782998088747,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.10511040012352169,
+      "sound_start_s": 8.746782998088747,
+      "sound_end_s": 9.746782998088747
+    },
+    {
+      "arrival_s": 9.704697214066982,
+      "samples": 24000,
+      "queue_s": 0.042085784021764994,
+      "starved_s": 0,
+      "sound_start_s": 9.746782998088747,
+      "sound_end_s": 10.746032998088747
+    },
+    {
+      "arrival_s": 10.48174458113499,
+      "samples": 20160,
+      "queue_s": 0.2650384169537574,
+      "starved_s": 0,
+      "sound_start_s": 10.747157998088747,
+      "sound_end_s": 11.580116331422081
+    }
+  ],
+  "lead_ms": 750,
+  "transcript": " One, two, three, four, five, six, seven, eight, nine, ten.",
+  "responses": [
+    {
+      "done_s": 6.568317906931043,
+      "samples": 24000,
+      "transcript": " One, two,"
+    },
+    {
+      "done_s": 7.6418936951085925,
+      "samples": 48000,
+      "transcript": " One, two, three, four,"
+    },
+    {
+      "done_s": 8.747059520101175,
+      "samples": 72000,
+      "transcript": " One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.70490964408964,
+      "samples": 96000,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 10.481958284042776,
+      "samples": 116160,
+      "transcript": " One, two, three, four, five, six, seven, eight, nine, ten."
+    }
+  ]
+}
