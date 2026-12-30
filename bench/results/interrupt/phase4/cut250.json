@@ -1,0 +1,191 @@
+{
+  "caller_last_active_s": 11.4875,
+  "first_sound_s": 5.81106736142685,
+  "gap_ms": -5676.43,
+  "max_starved_ms": 2655.16,
+  "peak_queued_ms": 260.47,
+  "chunks": [
+    {
+      "arrival_s": 5.402234028093517,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.81106736142685,
+      "sound_end_s": 6.402234028093517
+    },
+    {
+      "arrival_s": 6.461496050003916,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.0592620219103992,
+      "sound_start_s": 6.461496050003916,
+      "sound_end_s": 7.461496050003916
+    },
+    {
+      "arrival_s": 7.371427480131388,
+      "samples": 24000,
+      "queue_s": 0.09006856987252831,
+      "starved_s": 0,
+      "sound_start_s": 7.461537716670582,
+      "sound_end_s": 8.461496050003916
+    },
+    {
+      "arrival_s": 8.405252174008638,
+      "samples": 24000,
+      "queue_s": 0.05624387599527836,
+      "starved_s": 0,
+      "sound_start_s": 8.461496050003916,
+      "sound_end_s": 9.461496050003916
+    },
+    {
+      "arrival_s": 9.366238061105832,
+      "samples": 24000,
+      "queue_s": 0.09525798889808357,
+      "starved_s": 0,
+      "sound_start_s": 9.461496050003916,
+      "sound_end_s": 10.434912716670583
+    },
+    {
+      "arrival_s": 10.20102730114013,
+      "samples": 6720,
+      "queue_s": 0.26046874886378646,
+      "starved_s": 0,
+      "sound_start_s": null,
+      "sound_end_s": null
+    },
+    {
+      "arrival_s": 13.396659575169906,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 2.6551635251659906,
+      "sound_start_s": 13.56524290850324,
+      "sound_end_s": 14.395617908503239
+    },
+    {
+      "arrival_s": 14.365196993108839,
+      "samples": 24000,
+      "queue_s": 0.031462582061067224,
+      "starved_s": 0,
+      "sound_start_s": 14.399284575169906,
+      "sound_end_s": 15.396659575169906
+    },
+    {
+      "arrival_s": 15.424737703055143,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.028078127885237336,
+      "sound_start_s": 15.42477936972181,
+      "sound_end_s": 16.424737703055143
+    },
+    {
+      "arrival_s": 16.398885041009635,
+      "samples": 24000,
+      "queue_s": 0.025852662045508623,
+      "starved_s": 0,
+      "sound_start_s": 16.424737703055143,
+      "sound_end_s": 17.424737703055143
+    },
+    {
+      "arrival_s": 17.383523733122274,
+      "samples": 24000,
+      "queue_s": 0.04121396993286908,
+      "starved_s": 0,
+      "sound_start_s": 17.424737703055143,
+      "sound_end_s": 18.424737703055143
+    },
+    {
+      "arrival_s": 18.4610503599979,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.036312656942754984,
+      "sound_start_s": 18.4610503599979,
+      "sound_end_s": 19.4610503599979
+    },
+    {
+      "arrival_s": 19.314102119999006,
+      "samples": 23040,
+      "queue_s": 0.14694823999889195,
+      "starved_s": 0,
+      "sound_start_s": 19.4610503599979,
+      "sound_end_s": 20.4111753599979
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, four, The capital of France is Paris. It is known for its art, fashion, and landmarks like the Eiffel Tower.",
+  "responses": [
+    {
+      "done_s": 5.402846563141793,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.46168449614197,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you."
+    },
+    {
+      "done_s": 7.3718160931020975,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 8.405627532163635,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three,"
+    },
+    {
+      "done_s": 9.366557333152741,
+      "samples": 120000,
+      "transcript": " Hello, I can hear you. One, two, three, four,"
+    },
+    {
+      "done_s": 10.201406195061281,
+      "samples": 126720,
+      "transcript": " Hello, I can hear you. One, two, three, four,"
+    },
+    {
+      "done_s": 12.167498480994254,
+      "samples": 126720,
+      "transcript": " Hello, I can hear you. One, two, three, four, The"
+    },
+    {
+      "done_s": 13.39730309904553,
+      "samples": 150720,
+      "transcript": " Hello, I can hear you. One, two, three, four, The capital of France is"
+    },
+    {
+      "done_s": 14.365474016172811,
+      "samples": 174720,
+      "transcript": " Hello, I can hear you. One, two, three, four, The capital of France is Paris."
+    },
+    {
+      "done_s": 15.42496977117844,
+      "samples": 198720,
+      "transcript": " Hello, I can hear you. One, two, three, four, The capital of France is Paris. It is known for its"
+    },
+    {
+      "done_s": 16.399159368127584,
+      "samples": 222720,
+      "transcript": " Hello, I can hear you. One, two, three, four, The capital of France is Paris. It is known for its art, fashion,"
+    },
+    {
+      "done_s": 17.38373825699091,
+      "samples": 246720,
+      "transcript": " Hello, I can hear you. One, two, three, four, The capital of France is Paris. It is known for its art, fashion, and landmarks like"
+    },
+    {
+      "done_s": 18.46150478697382,
+      "samples": 270720,
+      "transcript": " Hello, I can hear you. One, two, three, four, The capital of France is Paris. It is known for its art, fashion, and landmarks like the Eiffel Tower."
+    },
+    {
+      "done_s": 19.31432635197416,
+      "samples": 293760,
+      "transcript": " Hello, I can hear you. One, two, three, four, The capital of France is Paris. It is known for its art, fashion, and landmarks like the Eiffel Tower."
+    }
+  ],
+  "connect_to_ready_ms": 802.31,
+  "max_send_lag_ms": 1.86,
+  "input_sha256": "1bc5ffec8463dcbb8f43dad75813b840f0912fa67a311a07daead7cc091af10b",
+  "output_sha256": "6ca55108e80b3de1ba634537d6e8738bf68abf779afa5703b18bfc5fd8bc66c8"
+}

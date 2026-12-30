@@ -1,0 +1,78 @@
+[
+  {
+    "name": "cut250",
+    "onset_s": 8.262958333333334,
+    "input_times_s": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "talker_profile": [
+      "tts unit=4 n_text=2 cond=3 n_audio=22 talker_ms=98.5 end=0 start=1",
+      "tts unit=5 n_text=7 cond=8 n_audio=25 talker_ms=111.1 end=0 start=0",
+      "tts unit=6 n_text=6 cond=7 n_audio=25 talker_ms=100.0 end=0 start=0",
+      "tts unit=7 n_text=6 cond=7 n_audio=25 talker_ms=90.0 end=0 start=0",
+      "tts unit=8 n_text=2 cond=3 n_audio=25 talker_ms=90.2 end=0 start=0",
+      "tts unit=9 n_text=1 cond=3 n_audio=0 talker_ms=5.0 end=1 start=0"
+    ]
+  },
+  {
+    "name": "cut750",
+    "onset_s": 8.762958333333334,
+    "input_times_s": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "talker_profile": [
+      "tts unit=4 n_text=2 cond=3 n_audio=22 talker_ms=81.0 end=0 start=1",
+      "tts unit=5 n_text=7 cond=8 n_audio=25 talker_ms=85.7 end=0 start=0",
+      "tts unit=6 n_text=6 cond=7 n_audio=25 talker_ms=85.0 end=0 start=0",
+      "tts unit=7 n_text=6 cond=7 n_audio=25 talker_ms=89.6 end=0 start=0",
+      "tts unit=8 n_text=6 cond=7 n_audio=25 talker_ms=84.8 end=0 start=0",
+      "tts unit=9 n_text=1 cond=3 n_audio=11 talker_ms=45.2 end=1 start=0"
+    ]
+  },
+  {
+    "name": "cut0",
+    "onset_s": 8.012958333333334,
+    "input_times_s": [
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "talker_profile": [
+      "tts unit=4 n_text=2 cond=3 n_audio=22 talker_ms=80.0 end=0 start=1",
+      "tts unit=5 n_text=7 cond=8 n_audio=25 talker_ms=85.5 end=0 start=0",
+      "tts unit=6 n_text=6 cond=7 n_audio=25 talker_ms=84.9 end=0 start=0",
+      "tts unit=7 n_text=6 cond=7 n_audio=25 talker_ms=89.7 end=0 start=0",
+      "tts unit=8 n_text=1 cond=3 n_audio=16 talker_ms=61.3 end=1 start=0"
+    ]
+  },
+  {
+    "name": "cut500",
+    "onset_s": 8.512958333333334,
+    "input_times_s": [
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "talker_profile": [
+      "tts unit=4 n_text=2 cond=3 n_audio=22 talker_ms=80.4 end=0 start=1",
+      "tts unit=5 n_text=7 cond=8 n_audio=25 talker_ms=85.6 end=0 start=0",
+      "tts unit=6 n_text=6 cond=7 n_audio=25 talker_ms=85.0 end=0 start=0",
+      "tts unit=7 n_text=6 cond=7 n_audio=25 talker_ms=89.5 end=0 start=0",
+      "tts unit=8 n_text=3 cond=5 n_audio=18 talker_ms=62.7 end=1 start=0"
+    ]
+  }
+]

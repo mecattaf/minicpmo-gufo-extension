@@ -182,6 +182,9 @@ until the last sound, including any silence in that interval.
 
 ### Why the old answer keeps playing
 
+The [four-offset follow-up](INTERRUPT.md) estimates how much faster
+the same output could finish with zero processing time.
+
 In this recording the interruption starts at 8.013 s, just after an
 input boundary. The 8 s unit cannot contain any part of the interruption.
 The first unit with caller speech after the cut closes at **9.000 s**.

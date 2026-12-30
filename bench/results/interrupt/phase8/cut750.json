@@ -1,0 +1,186 @@
+{
+  "caller_last_active_s": 11.9875,
+  "first_sound_s": 5.846489034402494,
+  "gap_ms": -6141.01,
+  "max_starved_ms": 2143.9,
+  "peak_queued_ms": 249.95,
+  "chunks": [
+    {
+      "arrival_s": 5.437655701069161,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.846489034402494,
+      "sound_end_s": 6.437655701069161
+    },
+    {
+      "arrival_s": 6.561083666980267,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.12342796591110528,
+      "sound_start_s": 6.561083666980267,
+      "sound_end_s": 7.561083666980267
+    },
+    {
+      "arrival_s": 7.496122653130442,
+      "samples": 24000,
+      "queue_s": 0.06496101384982467,
+      "starved_s": 0,
+      "sound_start_s": 7.561083666980267,
+      "sound_end_s": 8.561083666980267
+    },
+    {
+      "arrival_s": 8.501791262067854,
+      "samples": 24000,
+      "queue_s": 0.05929240491241217,
+      "starved_s": 0,
+      "sound_start_s": 8.561083666980267,
+      "sound_end_s": 9.561083666980267
+    },
+    {
+      "arrival_s": 9.494701581075788,
+      "samples": 24000,
+      "queue_s": 0.06638208590447903,
+      "starved_s": 0,
+      "sound_start_s": 9.561083666980267,
+      "sound_end_s": 10.560708666980267
+    },
+    {
+      "arrival_s": 10.311136386124417,
+      "samples": 17280,
+      "queue_s": 0.24994728085584939,
+      "starved_s": 0,
+      "sound_start_s": 10.596250333646934,
+      "sound_end_s": 11.2716670003136
+    },
+    {
+      "arrival_s": 13.424987381091341,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 2.143903714111074,
+      "sound_start_s": 13.913570714424674,
+      "sound_end_s": 14.424987381091341
+    },
+    {
+      "arrival_s": 14.42356810416095,
+      "samples": 24000,
+      "queue_s": 0.0014192769303917885,
+      "starved_s": 0,
+      "sound_start_s": 14.424987381091341,
+      "sound_end_s": 15.424987381091341
+    },
+    {
+      "arrival_s": 15.432168152183294,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.00718077109195292,
+      "sound_start_s": 15.432168152183294,
+      "sound_end_s": 16.432168152183294
+    },
+    {
+      "arrival_s": 16.448488587979227,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.016320435795933008,
+      "sound_start_s": 16.448488587979227,
+      "sound_end_s": 17.448488587979227
+    },
+    {
+      "arrival_s": 17.44793094601482,
+      "samples": 24000,
+      "queue_s": 0.0005576419644057751,
+      "starved_s": 0,
+      "sound_start_s": 17.448488587979227,
+      "sound_end_s": 18.448488587979227
+    },
+    {
+      "arrival_s": 18.513723446056247,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.06523485807701945,
+      "sound_start_s": 18.513723446056247,
+      "sound_end_s": 19.513723446056247
+    },
+    {
+      "arrival_s": 19.349119500024244,
+      "samples": 23040,
+      "queue_s": 0.16460394603200257,
+      "starved_s": 0,
+      "sound_start_s": 19.513723446056247,
+      "sound_end_s": 20.461765112722915
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten. The capital of France is Paris. It is located in the north-central part of the country along the Seine River.",
+  "responses": [
+    {
+      "done_s": 5.438225805992261,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.5614586940500885,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 7.496553075034171,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One, two, three, four,"
+    },
+    {
+      "done_s": 8.502200103132054,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.49504837510176,
+      "samples": 120000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 10.311517044203356,
+      "samples": 137280,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten."
+    },
+    {
+      "done_s": 13.4257692261599,
+      "samples": 161280,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten. The capital of France"
+    },
+    {
+      "done_s": 14.423865505028516,
+      "samples": 185280,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten. The capital of France is Paris."
+    },
+    {
+      "done_s": 15.432398536009714,
+      "samples": 209280,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten. The capital of France is Paris. It is located"
+    },
+    {
+      "done_s": 16.448762104148045,
+      "samples": 233280,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten. The capital of France is Paris. It is located in the north-central"
+    },
+    {
+      "done_s": 17.44830182613805,
+      "samples": 257280,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten. The capital of France is Paris. It is located in the north-central part of the country"
+    },
+    {
+      "done_s": 18.51412924216129,
+      "samples": 281280,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten. The capital of France is Paris. It is located in the north-central part of the country along the Seine River."
+    },
+    {
+      "done_s": 19.34947027103044,
+      "samples": 304320,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, nine, ten. The capital of France is Paris. It is located in the north-central part of the country along the Seine River."
+    }
+  ],
+  "connect_to_ready_ms": 822.57,
+  "max_send_lag_ms": 2.39,
+  "input_sha256": "e8012258a0f63b078058836563c685f9ed0cc6692720cd880df0e574b21ca262",
+  "output_sha256": "abf69c850d0e8ac4f75964284fe30eef5bb40ae32c4e5df185e22c8a4c862ed0"
+}

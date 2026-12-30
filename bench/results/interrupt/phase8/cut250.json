@@ -1,0 +1,186 @@
+{
+  "caller_last_active_s": 11.4875,
+  "first_sound_s": 5.876106633381297,
+  "gap_ms": -5611.39,
+  "max_starved_ms": 1510.96,
+  "peak_queued_ms": 363.74,
+  "chunks": [
+    {
+      "arrival_s": 5.467273300047964,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0,
+      "sound_start_s": 5.876106633381297,
+      "sound_end_s": 6.467273300047964
+    },
+    {
+      "arrival_s": 6.593078705016524,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.12580540496855974,
+      "sound_start_s": 6.593078705016524,
+      "sound_end_s": 7.593078705016524
+    },
+    {
+      "arrival_s": 7.510532135143876,
+      "samples": 24000,
+      "queue_s": 0.08254656987264752,
+      "starved_s": 0,
+      "sound_start_s": 7.593078705016524,
+      "sound_end_s": 8.593078705016524
+    },
+    {
+      "arrival_s": 8.506057632155716,
+      "samples": 24000,
+      "queue_s": 0.08702107286080718,
+      "starved_s": 0,
+      "sound_start_s": 8.593078705016524,
+      "sound_end_s": 9.593078705016524
+    },
+    {
+      "arrival_s": 9.408443809021264,
+      "samples": 24000,
+      "queue_s": 0.18463489599525928,
+      "starved_s": 0,
+      "sound_start_s": 9.593078705016524,
+      "sound_end_s": 10.592995371683191
+    },
+    {
+      "arrival_s": 10.2293406650424,
+      "samples": 6720,
+      "queue_s": 0.36373803997412324,
+      "starved_s": 0,
+      "sound_start_s": 10.593078705016524,
+      "sound_end_s": 10.79812037168319
+    },
+    {
+      "arrival_s": 12.384037188021466,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 1.5109584830049432,
+      "sound_start_s": 12.872620521354799,
+      "sound_end_s": 13.384037188021466
+    },
+    {
+      "arrival_s": 13.49535668711178,
+      "samples": 24000,
+      "queue_s": 0.0,
+      "starved_s": 0.11131949909031391,
+      "sound_start_s": 13.49535668711178,
+      "sound_end_s": 14.495315020445114
+    },
+    {
+      "arrival_s": 14.4707366139628,
+      "samples": 24000,
+      "queue_s": 0.024620073148980737,
+      "starved_s": 0,
+      "sound_start_s": 14.49535668711178,
+      "sound_end_s": 15.48323168711178
+    },
+    {
+      "arrival_s": 15.472413070965558,
+      "samples": 24000,
+      "queue_s": 0.022943616146221757,
+      "starved_s": 0,
+      "sound_start_s": 15.496773353778448,
+      "sound_end_s": 16.49535668711178
+    },
+    {
+      "arrival_s": 16.422165269963443,
+      "samples": 24000,
+      "queue_s": 0.07319141714833677,
+      "starved_s": 0,
+      "sound_start_s": 16.49535668711178,
+      "sound_end_s": 17.494981687111782
+    },
+    {
+      "arrival_s": 17.452619566116482,
+      "samples": 24000,
+      "queue_s": 0.04273712099529803,
+      "starved_s": 0,
+      "sound_start_s": 17.495440020445113,
+      "sound_end_s": 18.495315020445112
+    },
+    {
+      "arrival_s": 18.488232790958136,
+      "samples": 29760,
+      "queue_s": 0.007123896153643727,
+      "starved_s": 0,
+      "sound_start_s": 18.49535668711178,
+      "sound_end_s": 19.710440020445112
+    }
+  ],
+  "lead_ms": 0,
+  "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, The capital of France is Paris. It's known for its art, fashion, and historic landmarks like the Eiffel Tower.",
+  "responses": [
+    {
+      "done_s": 5.4679014049470425,
+      "samples": 24000,
+      "transcript": " Hello,"
+    },
+    {
+      "done_s": 6.593558348948136,
+      "samples": 48000,
+      "transcript": " Hello, I can hear you. One,"
+    },
+    {
+      "done_s": 7.510969700058922,
+      "samples": 72000,
+      "transcript": " Hello, I can hear you. One, two, three, four,"
+    },
+    {
+      "done_s": 8.506234435131773,
+      "samples": 96000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven,"
+    },
+    {
+      "done_s": 9.408846657956019,
+      "samples": 120000,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight,"
+    },
+    {
+      "done_s": 10.229745859047398,
+      "samples": 126720,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight,"
+    },
+    {
+      "done_s": 12.38459922815673,
+      "samples": 150720,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, The capital"
+    },
+    {
+      "done_s": 13.495639660162851,
+      "samples": 174720,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, The capital of France is Paris."
+    },
+    {
+      "done_s": 14.470966197084635,
+      "samples": 198720,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, The capital of France is Paris. It's known for"
+    },
+    {
+      "done_s": 15.47267999406904,
+      "samples": 222720,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, The capital of France is Paris. It's known for its art, fashion,"
+    },
+    {
+      "done_s": 16.422514067962766,
+      "samples": 246720,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, The capital of France is Paris. It's known for its art, fashion, and historic landmarks"
+    },
+    {
+      "done_s": 17.45312621211633,
+      "samples": 270720,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, The capital of France is Paris. It's known for its art, fashion, and historic landmarks like the Eiffel"
+    },
+    {
+      "done_s": 18.488488854141906,
+      "samples": 300480,
+      "transcript": " Hello, I can hear you. One, two, three, four, five, six, seven, eight, The capital of France is Paris. It's known for its art, fashion, and historic landmarks like the Eiffel Tower."
+    }
+  ],
+  "connect_to_ready_ms": 1.69,
+  "max_send_lag_ms": 2.42,
+  "input_sha256": "1bc5ffec8463dcbb8f43dad75813b840f0912fa67a311a07daead7cc091af10b",
+  "output_sha256": "6a57c57e7485f49dd97a8f38d2546fed47e3ec7891e94c1ee318378f79bed817"
+}

@@ -5,6 +5,7 @@ import asyncio
 from pathlib import Path
 
 from realtime import replay
+from phases import OFFSETS
 
 # Each case opens a fresh conversation. Keep sending silence after the caller
 # stops so both a late reply and an unsolicited restart can be observed.
@@ -21,10 +22,13 @@ CASES = {
 }
 
 
+PHASES = {f"cut{i}": (f"cut{i}", 0, 12) for i in OFFSETS}
+
+
 async def suite(args):
     args.output.mkdir(parents=True, exist_ok=False)
     for name in args.cases or CASES:
-        stem, lead, tail = CASES[name]
+        stem, lead, tail = (CASES | PHASES)[name]
         print(name, flush=True)
         await replay(argparse.Namespace(
             url=args.url, lead_ms=lead, tail=tail,
@@ -38,5 +42,5 @@ if __name__ == "__main__":
     p.add_argument("--url", default="ws://127.0.0.1:19067/v1/realtime")
     p.add_argument("--fixtures", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument("--cases", choices=list(CASES), nargs="+")
+    p.add_argument("--cases", choices=list(CASES | PHASES), nargs="+")
     asyncio.run(suite(p.parse_args()))
