@@ -235,10 +235,12 @@ void ValidateOptions(const ext::SpeakOptions& o) {
     throw std::invalid_argument("use --mode chat --audio WAV_OR_DASH --output WAV_OR_FIFO");
   if (o.voice.empty() || !fs::is_regular_file(o.voice))
     throw std::invalid_argument("--voice must name a reference WAV file");
-  if (!o.system.empty() || !o.tools_path.empty() || o.reasoning ||
-      !o.projector_path.empty() || o.seed != 0 || o.temperature != 1.0F ||
+  if (!o.tools_path.empty() || o.reasoning ||
+      !o.projector_path.empty() || o.temperature != 1.0F ||
       o.top_k != 128 || o.language != "en")
-    throw std::invalid_argument("the duplex driver uses native prompting, sampling and audio components");
+    throw std::invalid_argument("the duplex driver uses native sampling and audio components");
+  if (o.seed >= std::numeric_limits<std::uint32_t>::max())
+    throw std::invalid_argument("--seed must be at most 4294967294");
   if (o.context < 4096 || o.context > 262144)
     throw std::invalid_argument("--context must be between 4096 and 262144");
 }
@@ -354,8 +356,14 @@ int Speak(const ext::SpeakOptions& options) noexcept {
     std::vector<float> recording;
     if (options.audio_path != "-")
       recording = ReadWav(options);
-    mcpmo::Duplex session({.llm = decoder.string(), .voice = options.voice,
-                           .context = static_cast<int>(options.context)});
+    mcpmo::Config config;
+    config.llm = decoder.string();
+    config.voice = options.voice;
+    config.context = static_cast<int>(options.context);
+    config.system = options.system;
+    if (options.seed)
+      config.seed = static_cast<std::uint32_t>(options.seed);
+    mcpmo::Duplex session(config);
     return Stream(options, session, recording, log_path);
   } catch (const std::exception& e) {
     std::cerr << "MiniCPM-o 5.5: " << e.what() << '\n';

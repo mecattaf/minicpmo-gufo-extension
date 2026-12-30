@@ -21,7 +21,7 @@ against libomni in C++17 and presents a small separate interface to the
 Gufo module. Leave the build and prefix directories in place after install.
 
 ```bash
-git -C omni apply ../ext/packaging/{igpu,gufo-qwen4,diagnostics}.patch
+git -C omni apply ../ext/packaging/{igpu,gufo-qwen4,diagnostics,tts-head}.patch
 nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash ext/packaging/configure.sh
 nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash -ec '
   cmake -S ext/native -B native-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -79,3 +79,24 @@ Build `minicpmo_duplex_test`, then run `ctest -R '^minicpmo[.]duplex$'`
 from the build tree. Its deterministic transport fixture checks partial
 input, listening, continuation, PCM and timing records without weights.
 [GPU replay](../bench/README.md) exercises the actual models separately.
+
+## Speech output projection
+
+The O5 talker repeatedly maps 768 hidden values to 6,562 speech logits.
+[tts-head.patch](tts-head.patch) uses the upstream packed F16 layout on
+x86-64 with AVX-512F, processing 128 rows together. Each lane preserves
+the scalar multiplication and addition order. The upstream cancellation
+probe checks for unintended fusion. A CPU without the instructions, an
+unsupported layout or a failed arithmetic probe keeps the dense path.
+
+The Nix build runs `head_exact` and `head_scalar` on CPU, comparing all
+rows of both weight layouts, including the final 34 rows. Look for
+`AVX-512 speech output head active` in stderr on Strix. Set
+`MCPMO_DISABLE_AVX512_HEAD=1` before loading the model to force the
+scalar path. The Gufo HIP kernels still run in either case.
+
+The server uses OpenBMB's [shared weight API](https://github.com/OpenBMB/llama.cpp-omni/blob/de250a94fbeb31711891e702b12963002bf676a7/tools/omni/omni.h).
+It preloads the first conversation and creates each subsequent context
+from the same weights. Per-conversation KV, audio caches, sampling state
+and worker threads are destroyed on disconnect. Keep the configured
+weights and voice files available for the lifetime of the server.

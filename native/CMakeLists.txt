@@ -36,3 +36,15 @@ install(TARGETS Duplex EXPORT MiniCPMO)
 install(FILES duplex.hpp DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
 install(EXPORT MiniCPMO FILE MiniCPMOConfig.cmake NAMESPACE MiniCPMO::
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/MiniCPMO")
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(test_head test_head.cpp)
+  target_compile_features(test_head PRIVATE cxx_std_17)
+  target_include_directories(test_head PRIVATE
+    "${OMNI_SOURCE_DIR}/tools/omni" "${OMNI_SOURCE_DIR}/ggml/include")
+  target_link_libraries(test_head PRIVATE "${OMNI_BUILD_DIR}/bin/libggml-base.so")
+  add_test(NAME head_exact COMMAND test_head)
+  add_test(NAME head_scalar COMMAND test_head)
+  set_tests_properties(head_scalar PROPERTIES ENVIRONMENT "MCPMO_DISABLE_AVX512_HEAD=1")
+endif()

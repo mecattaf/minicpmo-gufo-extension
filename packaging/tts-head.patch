@@ -1,0 +1,104 @@
+--- a/tools/omni/tts-head.h
++++ b/tools/omni/tts-head.h
+@@ -8,6 +8,13 @@
+ #if defined(__APPLE__) && defined(__aarch64__) && defined(__clang__) && defined(__OPTIMIZE__) && !defined(__FAST_MATH__) && !defined(__OPTIMIZE_SIZE__)
+ #include <arm_neon.h>
+ #define OMNI_HEAD_NEON 1
++#endif
++
++#if defined(__x86_64__) && defined(__GNUC__) && !defined(__FAST_MATH__)
++#include <immintrin.h>
++#include <cstdlib>
++#include <cstdio>
++#define OMNI_HEAD_AVX512 1
+ #endif
+ 
+ #ifdef __APPLE__
+@@ -76,9 +83,15 @@
+     }
+ 
+     bool pack_f16(const ggml_fp16_t * weights, int rows, int width, bool hidden_major) {
+-#ifdef OMNI_HEAD_NEON
++#if defined(OMNI_HEAD_NEON) || defined(OMNI_HEAD_AVX512)
++#ifdef OMNI_HEAD_AVX512
++        if (!__builtin_cpu_supports("avx512f") || std::getenv("MCPMO_DISABLE_AVX512_HEAD")) return false;
++#endif
+         if (width != 768 || rows < block || !matches_reference()) { return false; }
+         pack_rows(weights, rows, width, hidden_major);
++#ifdef OMNI_HEAD_AVX512
++        std::fprintf(stderr, "MiniCPM-o: AVX-512 speech output head active\n");
++#endif
+         return true;
+ #else
+         (void) weights; (void) rows; (void) width; (void) hidden_major;
+@@ -87,9 +100,12 @@
+     }
+ 
+     void project(const float * hidden, float * logits, int rows, int width) const {
+-#ifdef OMNI_HEAD_NEON
++#if defined(OMNI_HEAD_NEON) || defined(OMNI_HEAD_AVX512)
+         if (!packed_.empty()) {
+             const int full = rows - rows % block;
++#ifdef OMNI_HEAD_AVX512
++            project_packed(packed_.data(), hidden, logits, full, width);
++#else
+             tts_head_rows(full, [&](int start, int end) {
+                 for (int r = start; r < end; r += block) {
+                     float32x4_t acc[block/4] = {};
+@@ -104,6 +120,7 @@
+                     for (int v = 0; v < block/4; ++v) { vst1q_f32(logits+r+4*v, acc[v]); }
+                 }
+             });
++#endif
+             if (full < rows) { tts_head_logits(dense_.data(), hidden, logits+full, rows-full, width); }
+             return;
+         }
+@@ -111,7 +128,35 @@
+         tts_head_logits(dense_.data(), hidden, logits, rows, width);
+     }
+ private:
+-#ifdef OMNI_HEAD_NEON
++#ifdef OMNI_HEAD_AVX512
++    // Vectorize across rows, preserving the scalar accumulator order in every
++    // lane. Keep this function out of the portable path and never fuse mul/add.
++#ifdef __clang__
++    __attribute__((target("avx512f")))
++#else
++    __attribute__((target("avx512f"), optimize("fp-contract=off")))
++#endif
++    static void project_packed(const ggml_fp16_t * weights, const float * hidden,
++                               float * logits, int full, int width) {
++#ifdef __clang__
++        #pragma clang fp contract(off) reassociate(off)
++#endif
++        for (int r = 0; r < full; r += block) {
++            __m512 acc[block/16] = {};
++            const auto * tile = weights + size_t(r)*width;
++            for (int k = 0; k < width; ++k) {
++                const auto x = _mm512_set1_ps(hidden[k]);
++                for (int v = 0; v < block/16; ++v) {
++                    const auto h = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(tile+k*block+16*v));
++                    const auto w = _mm512_maskz_cvtph_ps(0xffff, h);
++                    acc[v] = _mm512_add_ps(acc[v], _mm512_mul_ps(w, x));
++                }
++            }
++            for (int v = 0; v < block/16; ++v) _mm512_storeu_ps(logits+r+16*v, acc[v]);
++        }
++    }
++#endif
++#if defined(OMNI_HEAD_NEON) || defined(OMNI_HEAD_AVX512)
+     void pack_rows(const ggml_fp16_t * weights, int rows, int width, bool hidden_major) {
+         const int full = rows - rows % block;
+         packed_.resize(size_t(full)*width);
+@@ -148,7 +193,11 @@
+         }();
+         return matches;
+     }
++#ifdef OMNI_HEAD_AVX512
++    static constexpr int block = 128;
++#else
+     static constexpr int block = 32;
++#endif
+ #endif
+     std::vector<ggml_fp16_t> packed_;
+     std::vector<float> dense_;

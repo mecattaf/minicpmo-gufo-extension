@@ -26,7 +26,7 @@
           rev = "de250a94fbeb31711891e702b12963002bf676a7";
           hash = "sha256-bnF9VKCJBkq5+IT5OaTftezr6TTBnwDFrpzOX6QPE/Q=";
         };
-        patches = [ ./packaging/igpu.patch ./packaging/gufo-qwen4.patch ./packaging/diagnostics.patch ];
+        patches = [ ./packaging/igpu.patch ./packaging/gufo-qwen4.patch ./packaging/diagnostics.patch ./packaging/tts-head.patch ];
         inherit (packages.llama-cpp-reference) nativeBuildInputs buildInputs;
         GUFO_SOURCE_DIR = gufo;
         # Avoid recording the build machine's CPU features in a shared binary.
@@ -41,6 +41,7 @@
             -DCMAKE_INSTALL_LIBDIR=lib -DOMNI_SOURCE_DIR="$PWD" \
             -DOMNI_BUILD_DIR="$PWD/build" -DOMNI_RUNTIME_DIR="$out/lib"
           cmake --build native-build
+          ctest --test-dir native-build --output-on-failure --no-tests=error
           runHook postBuild
         '';
         installPhase = ''

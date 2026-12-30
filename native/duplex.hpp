@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,10 @@ struct Config {
     int context = 8192;
     int gpu_layers = 999;
     bool vision = false;
+    std::string system;
+    std::uint32_t seed = 42;
+    int startup_listen = 3;
+    std::optional<float> speak_threshold; // absent: sample the native decision token
 };
 
 struct Unit {
@@ -30,10 +35,22 @@ struct Unit {
     double total_ms = 0; // Wall time through voice output
 };
 
+// A runner may share weights across consecutive conversations. The KV cache,
+// prompt, audio state and workers always belong to one Duplex instance.
+class Model {
+public:
+    explicit Model(const Config &config);
+private:
+    friend class Duplex;
+    struct Impl;
+    std::shared_ptr<const Impl> impl_;
+};
+
 // One caller per conversation. Throws std::runtime_error on initialization or unit failure.
 class Duplex {
 public:
     explicit Duplex(const Config &config);
+    explicit Duplex(const Model &model);
     ~Duplex();
     Unit step(const float *pcm, std::size_t count,
               const std::vector<std::uint8_t> &encoded_image = {}); // 16000 mono samples

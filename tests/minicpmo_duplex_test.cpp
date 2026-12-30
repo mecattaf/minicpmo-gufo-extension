@@ -51,7 +51,7 @@ int main() {
   options.mode = "chat";
   options.audio_path = "fixture.wav";
   options.output_path = (dir / "out.wav").string();
-  mcpmo::Duplex session({});
+  mcpmo::Duplex session(mcpmo::Config{});
   std::vector<float> recording(16001, 0.125F);
   recording.back() = -0.5F;
   const auto metrics = dir / "metrics.jsonl";

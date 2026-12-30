@@ -144,6 +144,39 @@
         "minicpmo-realtime"
       ],
       "help": "Reference WAV for continuous speech on /v1/realtime"
+    },
+    {
+      "name": "--minicpmo-startup-listen",
+      "type": "integer",
+      "commands": [
+        "serve asr"
+      ],
+      "providers": [
+        "minicpmo-realtime"
+      ],
+      "help": "Seconds to listen before allowing a first reply (0 to 3, default 3)"
+    },
+    {
+      "name": "--minicpmo-speak-threshold",
+      "type": "number",
+      "commands": [
+        "serve asr"
+      ],
+      "providers": [
+        "minicpmo-realtime"
+      ],
+      "help": "Use binary turn onset above this probability (0 to 1 exclusive, omit for native sampling)"
+    },
+    {
+      "name": "--minicpmo-system",
+      "type": "string",
+      "commands": [
+        "serve asr"
+      ],
+      "providers": [
+        "minicpmo-realtime"
+      ],
+      "help": "Server-wide duplex system instructions, up to 2048 tokens"
     }
   ]
 }

@@ -5,9 +5,9 @@
 #include <gufo/ext/asr.hpp>
 #include <gufo/ext/audio.hpp>
 #include <gufo/ext/generated/minicpmo_constants.hpp>
+#include <gufo/ext/options.hpp>
 #include <gufo/ext/registry.hpp>
 #include <utility>
-#include <variant>
 
 #include "minicpmo_speak.hpp"
 
@@ -124,12 +124,12 @@ private:
 };
 
 // One native context at a time. Preload before the server reports ready.
-// Reload after disconnect so no audio, KV or voice state crosses sessions.
+// Only immutable model weights survive disconnect. Recreate all session state.
 class Runner final : public ext::AsrRunner {
 public:
   explicit Runner(mcpmo::Config config)
       : config_(std::move(config)),
-        first_(std::make_unique<mcpmo::Duplex>(config_)) {}
+        model_(config_), first_(std::make_unique<mcpmo::Duplex>(model_)) {}
   std::string ModelId() const override {
     return config_.llm.ends_with("-Q8_0.gguf") ? "minicpm-o-5.5-q8-0"
                                                : "minicpm-o-5.5-q4-k-m";
@@ -154,7 +154,7 @@ public:
     }
     try {
       if (!first_)
-        first_ = std::make_unique<mcpmo::Duplex>(config_);
+        first_ = std::make_unique<mcpmo::Duplex>(model_);
       return std::make_unique<Conversation>(std::move(first_), busy_);
     } catch (const std::exception& e) {
       busy_->store(false);
@@ -165,6 +165,7 @@ public:
 
 private:
   mcpmo::Config config_;
+  mcpmo::Model model_;
   std::unique_ptr<mcpmo::Duplex> first_;
   std::shared_ptr<std::atomic_bool> busy_ =
       std::make_shared<std::atomic_bool>(false);
@@ -172,10 +173,8 @@ private:
 
 std::unique_ptr<ext::AsrRunner> Create(const ext::AsrRunnerOptions& options,
                                        std::string* error) {
-  const auto it = options.provider_options.find("--minicpmo-voice");
-  const auto* voice = it == options.provider_options.end()
-                          ? nullptr
-                          : std::get_if<std::string>(&it->second);
+  const auto& opts = options.provider_options;
+  const auto* voice = ext::FindOption<std::string>(opts, "--minicpmo-voice");
   if (!voice || !std::filesystem::is_regular_file(*voice)) {
     Fail(error, "use serve asr with --minicpmo-voice /path/to/reference.wav");
     return {};
@@ -187,12 +186,30 @@ std::unique_ptr<ext::AsrRunner> Create(const ext::AsrRunnerOptions& options,
          "use --context 4096 to 262144 and the bundled audio components");
     return {};
   }
+  mcpmo::Config config;
+  config.voice = *voice;
+  config.context = static_cast<int>(options.maximum_context_tokens);
+  if (const auto* n = ext::FindOption<std::int64_t>(opts, "--minicpmo-startup-listen")) {
+    if (*n < 0 || *n > 3) {
+      Fail(error, "--minicpmo-startup-listen expects 0 to 3 seconds");
+      return {};
+    }
+    config.startup_listen = static_cast<int>(*n);
+  }
+  if (const auto* p = ext::FindOption<double>(opts, "--minicpmo-speak-threshold")) {
+    const auto threshold = static_cast<float>(*p);
+    if (!(threshold > 0 && threshold < 1)) {
+      Fail(error, "--minicpmo-speak-threshold must be strictly between 0 and 1");
+      return {};
+    }
+    config.speak_threshold = threshold;
+  }
+  if (const auto* prompt = ext::FindOption<std::string>(opts, "--minicpmo-system"))
+    config.system = *prompt;
   if (!Resolve(options.model_root, error))
     return {};
-  return std::make_unique<Runner>(mcpmo::Config{
-      .llm = DecoderPath(options.model_root),
-      .voice = *voice,
-      .context = static_cast<int>(options.maximum_context_tokens)});
+  config.llm = DecoderPath(options.model_root);
+  return std::make_unique<Runner>(std::move(config));
 }
 }  // namespace
 }  // namespace gufo::models::minicpmo

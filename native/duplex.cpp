@@ -42,18 +42,19 @@ bool finite_pcm(const float *samples, std::size_t n) {
 }
 } // namespace
 
-struct Duplex::Impl {
+struct Model::Impl {
+    Config config;
     common_params params;
-    std::mutex mutex;
-    std::condition_variable ready;
-    int audio_id = 0;
-    bool final = false;
-    std::vector<float> audio;
-    std::string partial_utf8;
-    // Destroy the context first. omni_free joins workers that reference the fields above.
-    std::unique_ptr<omni_context, decltype(&omni_free)> ctx{nullptr, &omni_free};
+    std::string tts_dir;
+    std::shared_ptr<omni_models> weights;
 
-    explicit Impl(const Config &config) {
+    explicit Impl(const Config &cfg) : config(cfg) {
+        if (config.startup_listen < 0 || config.startup_listen > 3) {
+            throw std::invalid_argument("startup listening must be 0 to 3 seconds");
+        }
+        if (config.speak_threshold && !(*config.speak_threshold > 0 && *config.speak_threshold < 1)) {
+            throw std::invalid_argument("speak threshold must be strictly between 0 and 1");
+        }
         // Match libomni's live-session policy. Never dump a live microphone to disk.
         for (const char *key : {"OMNI_DUPLEX_TRACE_DIR", "OMNI_T2W_DUMP_DIR",
                                 "TTS_SAVE_HIDDEN_STATES_DIR", "OMNI_TRACE_FILE"}) {
@@ -87,20 +88,45 @@ struct Duplex::Impl {
         params.no_perf = false;
         params.cpuparams.n_threads = 4;
         params.cpuparams_batch.n_threads = 4;
-        // Pin OpenBMB's live voice sampling defaults across benchmark and extension.
-        params.sampling.seed = 42;
+        // Keep OpenBMB's live sampling parameters consistent across transports.
+        params.sampling.seed = config.seed;
         params.sampling.temp = 0.8f;
         params.sampling.top_k = 40;
         params.sampling.top_p = 0.95f;
         params.sampling.penalty_repeat = 1.08f;
         params.sampling.penalty_last_n = 64;
         common_init();
-        ctx.reset(omni_init(&params, config.vision ? 2 : 1, /*use_tts=*/true, tts.string(),
-                            /*tts_gpu_layers=*/-1, "gpu:0", /*duplex_mode=*/true,
-                            nullptr, nullptr, "", omni::OmniVersion::Auto, /*fc_mode=*/false,
-                            t2w.string(), /*token2wav_steps=*/5));
+        tts_dir = tts.string();
+        weights = omni_models_load(&params, true, -1, tts_dir);
+        if (!weights || weights->version != omni::OmniVersion::O5 || !weights->t2w ||
+            !weights->tts || !weights->apm || (config.vision && !weights->vpm)) {
+            throw std::runtime_error("Incomplete MiniCPM-o 5.5 weights");
+        }
+    }
+};
+
+Model::Model(const Config &config) : impl_(std::make_shared<Impl>(config)) {}
+
+struct Duplex::Impl {
+    common_params params;
+    std::mutex mutex;
+    std::condition_variable ready;
+    int audio_id = 0;
+    bool final = false;
+    std::vector<float> audio;
+    std::string partial_utf8;
+    // Destroy the context first. omni_free joins workers that reference the fields above.
+    std::unique_ptr<omni_context, decltype(&omni_free)> ctx{nullptr, &omni_free};
+
+    explicit Impl(const Model::Impl &model) : params(model.params) {
+        const Config &config = model.config;
+        // The pinned O5 shared loader resolves token2wav-gguf beside tts/
+        // and defaults to the five steps used by the official prompt cache.
+        ctx.reset(omni_init_from_models(model.weights, &params, config.vision ? 2 : 1,
+                                        true, model.tts_dir, -1, "gpu:0", true, ""));
         if (!ctx || ctx->version != omni::OmniVersion::O5 || !ctx->ctx_audio ||
             !ctx->ctx_llama || !ctx->ctx_tts_llama || !ctx->token2wav_initialized ||
+            ctx->t2w_config.n_timesteps != 5 ||
             !ctx->duplex_slot_protocol || (config.vision && !ctx->ctx_vision)) {
             throw std::runtime_error("Incomplete MiniCPM-o 5.5 duplex model");
         }
@@ -110,6 +136,12 @@ struct Duplex::Impl {
             const char *graphs = std::getenv("MCPMO_T2W_GRAPHS");
             ctx->token2wav_session->t2w.set_cuda_graphs(graphs && std::string(graphs) == "1");
         }
+        ctx->force_listen_count = config.startup_listen;
+        if (config.speak_threshold) {
+            ctx->ls_binary = true;
+            ctx->ls_speak_threshold = *config.speak_threshold;
+        }
+        ctx->live_system_prompt = config.system;
         ctx->async = true;
         // Even LISTEN produces a callback. It may arrive before the LLM result.
         ctx->duplex_unit_cb = [this](int id, const std::vector<float> &pcm, bool done) {
@@ -140,7 +172,8 @@ struct Duplex::Impl {
     }
 };
 
-Duplex::Duplex(const Config &config) : impl_(std::make_unique<Impl>(config)) {}
+Duplex::Duplex(const Config &config) : Duplex(Model(config)) {}
+Duplex::Duplex(const Model &model) : impl_(std::make_unique<Impl>(*model.impl_)) {}
 Duplex::~Duplex() = default;
 
 Unit Duplex::step(const float *pcm, std::size_t count,
