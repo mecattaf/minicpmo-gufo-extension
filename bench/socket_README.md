@@ -128,6 +128,30 @@ spoken cue from overlap timing on the immediate FIFO. Missing timing
 means no measurement. A number in a continuing count cannot by itself
 establish that the assistant answered the arithmetic question.
 
+### Replay just through the spoken correction
+
+Start a vision-enabled server with `--context 32768`. Use the same
+decoder, voice and instructions throughout. From the extension root,
+reuse the `walk` directory created above. Choose a new output directory
+or pass the existing fixture root to place the cases beside `walk`.
+
+```sh
+python3 bench/walk_correction.py /tmp/mixed-long/walk /tmp/walk-comparison
+python3 bench/socket_replay.py --fixtures /tmp/walk-comparison --out corrections --fast --wav \
+  --instructions "$policy" --cases walk-control walk-cut walk-guide
+python3 bench/receipts.py corrections/*.json
+```
+
+Each connection receives the same first 454 seconds of microphone
+samples and images. `walk-control` keeps the original plan. `walk-cut`
+requests an interrupt on unit 437 as the caller says “Stop. What is two
+plus two?” and forces listening on 437 and 438. `walk-guide` also sends
+“Answer the new math question only.” on 439. The guide supplies neither
+the operands nor the answer. Check the matching input hashes and inspect
+the text after unit 436 for a switch from counting to the arithmetic
+answer. Fast runs measure behavior only. They cannot establish how long
+old speech played over the correction.
+
 ## Delayed mock result
 
 Generate [the synthetic weather request](fc/fixtures.sh) in a new

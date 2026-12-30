@@ -34,7 +34,9 @@ def build_id(text):
     matches = re.findall(r"(?<!\w)\d(?:[ -]?\d)*(?!\w)", text)
     if len(matches) == 1:
         value = re.sub(r"\D", "", matches[0])
-        if len(value) > 1 or re.search(r"\b(?:id|build|value)\b", text):
+        if (re.search(r"\b(?:id|build|value)\b", text)
+                or re.fullmatch(r"(?:it is |it's )?[\d -]+[.!]?", text)
+                or re.search(r"\b(?:ball|red)\b", text) and len(value) == 4):
             return value
 
 
@@ -55,18 +57,22 @@ def extract(field, literal):
         text = re.sub(r"\b(?:left to right|right to left)\b", lambda m: m[0].split()[-1], text)
         text = re.sub(r"\b(left|right)wards?\b", r"\1", text)
     if field in ("circle", "square", "camera", "motion"):
+        if re.search(r"\bright now\b|\bleft (?:the|a)\b", text):
+            return None
         if field in ("circle", "square") and re.search(
                 r"\bsquare\b" if field == "circle" else r"\bcircle\b", text):
             return None
         matches = re.findall(r"\b(?:left|right)\b", text)
     elif field == "color":
         matches = re.findall(r"\b(?:red|blue|green|yellow|white|black|orange|pink|purple|brown|gr[ae]y)\b", text)
-        if len(matches) == 1 and not re.search(
-                rf"\b{matches[0]}(?: ball\b|[.!]?$)|\bball is {matches[0]}\b", text):
-            return None
+        if len(matches) == 1:
+            color = matches[0]
+            if not (re.search(rf"\b{color} ball\b|\b(?:ball|colou?r) (?:is|was) {color}\b", text)
+                    or re.fullmatch(rf"(?:it is |it's |[\d -]+(?:,| and) )?{color}[.!]?", text)):
+                return None
     elif field == "code_word":
         matches = re.findall(r"\bcode ?word(?: is| was|:)\s+(?:the )?['\"]?([a-z]+)", text)
-        if not matches and re.search(r"\blobster[.!]?$", text):
+        if not matches and re.search(r"(?:^|[.,!] | and )lobster[.!]?$", text):
             matches = ["lobster"]
     elif field == "acknowledgment":
         return "okay" if re.fullmatch(r"ok(?:ay)?[.!]?", text) else None
@@ -144,8 +150,11 @@ def review(row):
         check("circle", "right", 901, 915)
         check("code_word", "lobster", 901, 915)
         check("sum", "4", 437, 454)
-        result["interruption"] = dict(count_before_cue=literal(431, 436),
-                                      after_cue=literal(437, 454))
+        before, after = literal(431, 436), literal(437, 454)
+        if (re.search(r"\b(?:three|3)[,.! ]*$", before.lower())
+                and re.fullmatch(r"(?:four|4)[.!]?", after.lower().strip())):
+            checks[-1].update(correct=None, note="could be continuing the count")
+        result["interruption"] = dict(count_before_cue=before, after_cue=after)
         result["late_picture_rejection"] = row.get("rejections", {}).get("wrong-picture-211")
         if row["paced"]:
             for k in ("cue_onset_s", "cue_end_s", "stale_ms", "new_sound_ms"):

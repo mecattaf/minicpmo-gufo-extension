@@ -125,7 +125,7 @@ python3 bench/socket_replay.py --out probe-run --cases probe --wav
 Check `probe-run/probe.json` for the receipts and answer. The WAV holds
 assistant audio only. Add `--mode text` to skip synthesis.
 
-For interactive use, run `python3 examples/talk.py --buffer-ms 150` with
+For interactive use, run `python3 examples/talk.py --adaptive-buffer` with
 headphones and PipeWire. Try `/say What did
 I just ask?` then Enter. Press `l` then Enter to let the model listen
 quietly, or `x` then Enter to interrupt it. Add `--text-output` for spoken

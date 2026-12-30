@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <duplex.hpp>
 #include <filesystem>
@@ -8,6 +9,7 @@
 #include <gufo/ext/generated/minicpmo_constants.hpp>
 #include <gufo/ext/options.hpp>
 #include <gufo/ext/registry.hpp>
+#include <string_view>
 #include <utility>
 
 #include "microphone.hpp"
@@ -41,6 +43,19 @@ const char* PictureStatus(mcpmo::Picture value) {
       return "disabled";
   }
   throw std::logic_error("unexpected picture disposition");
+}
+
+void ProfileUnit(const mcpmo::Unit& unit) {
+  const char* flag = std::getenv("MCPMO_PROFILE_UNITS");
+  if (!flag || std::string_view(flag) != "1")
+    return;
+  std::fprintf(stderr,
+               "[mcpmo-unit] seq=%lld decision=%s image_status=%s "
+               "prefill_tokens=%d prefill_ms=%.3f generated_tokens=%d "
+               "decode_ms=%.3f total_ms=%.3f\n",
+               static_cast<long long>(unit.seq), unit.speak ? "speak" : "listen",
+               PictureStatus(unit.picture), unit.prefill_tokens, unit.prefill_ms,
+               unit.generated_tokens, unit.decode_ms, unit.total_ms);
 }
 
 class Conversation final : public ext::VoiceConversation {
@@ -136,6 +151,9 @@ public:
           unit.seq,         unit.frame_id,   turn_id,
           unit.speak,       unit.turn_ended, PictureStatus(unit.picture),
           unit.decision_ms, unit.total_ms,   unit.context_tokens};
+      // Streaming speech gets its final wall time in Respond.
+      if (!unit.audio_pending)
+        ProfileUnit(unit);
       if (unit.speak || !unit.text.empty() || !unit.pcm.empty() ||
           !unit.calls.empty())
         pending_ = std::move(unit);
@@ -159,6 +177,12 @@ public:
     };
     const auto cancel = [&] {
       reply->cancelled = true;
+      // The native manager already owns these IDs. No result can arrive for
+      // an unpublished call, so this conversation cannot safely continue.
+      if (!unit.calls.empty()) {
+        failed_ = true;
+        return Fail(error, "Tool delivery cancelled. Reopen the conversation.");
+      }
       // Only the first SPEAK unit owns a fresh pre-reply snapshot.
       // Later units can contain new input even before the first PCM.
       if (starts_reply_ && session_.tools.empty() && !session_.text_output) {
@@ -182,6 +206,7 @@ public:
       try {
         engine_->finish_audio(unit);
         reply->total_ms = unit.total_ms;
+        ProfileUnit(unit);
       } catch (const std::exception& e) {
         failed_ = true;
         return Fail(error, e.what());
@@ -195,6 +220,9 @@ public:
       reply->audio_samples = unit.pcm.size();
       reply->first_audio_ms = unit.total_ms;
     }
+    // Sending PCM can block while the reader receives a cancellation.
+    if (!unit.calls.empty() && cancelled())
+      return cancel();
     for (auto& call : unit.calls)
       reply->calls.push_back({std::move(call.name), std::move(call.arguments),
                               std::move(call.call_id)});

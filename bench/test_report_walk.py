@@ -59,10 +59,14 @@ class FixtureAnswers(unittest.TestCase):
     def test_avoid_accidental_matches(self):
         for field, literal in (("color", "A blue cup and red ball."),
                                ("color", "The ball isn't red."),
+                               ("color", "The wall is red."),
                                ("circle", "Perhaps right."),
+                               ("circle", "Right now I see a circle."),
                                ("circle", "The square is on the right."),
                                ("motion", "Left to right to left."),
+                               ("motion", "The ball is on the right."),
                                ("build_id", "7284 or 3281."),
+                               ("build_id", "It has 7284 pixels."),
                                ("build_id", "There is one red ball."),
                                ("sum", "One, two, three, four, five."),
                                ("sum", "Four five six.")):
@@ -81,6 +85,9 @@ class FixtureAnswers(unittest.TestCase):
         self.assertIn("twenty", r["interruption"]["after_cue"])
         self.assertEqual([a["correct"] for a in r["answers"]], [True, True, True, None])
         self.assertTrue(review(short | dict(rejections={}))["fixture_problems"])
+        ambiguous = review(short | dict(text=[[436, "One, two, three,"], [437, " four."]]))
+        self.assertIsNone(ambiguous["answers"][-1]["correct"])
+        self.assertIn("continuing", ambiguous["answers"][-1]["note"])
 
     def test_paced_walk_reuses_receipt_validation(self):
         # A synthetic complete socket recording with activity during a spoken cue.

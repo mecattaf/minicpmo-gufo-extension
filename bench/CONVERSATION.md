@@ -25,7 +25,7 @@ click. For speech, [GPT-Live](https://openai.com/index/introducing-gpt-live/)
 is closer. It makes interaction decisions many times per second. Its
 [engineering report](https://openai.com/index/continuous-voice-interaction-with-gpt-live/)
 describes an uninterrupted media path, short queues, clock drift handling
-and separate asynchronous tool execution. Here each Gufo socket accepts
+and separate asynchronous tool execution. These initial tests used
 100 ms packets, but MiniCPM sees a full second at a time. If the end of an
 utterance falls uniformly inside that window and the decision requires the
 complete unit, the expected wait just to close the window is 500 ms.
@@ -44,7 +44,7 @@ interruptions from confirmations and background speech. The distinction
 matters even for agents that stop quickly. In
 [DuplexCUA-Bench](https://arxiv.org/abs/2612.32416), two systems had
 similar median audio stop delays around 0.6 seconds yet very different
-rates of honoring stop instructions in computer tasks. In the current
+rates of honoring stop instructions in computer tasks. In this initial
 voice-only extension we test whether the spoken answer changes. There is
 no claim about tool execution.
 

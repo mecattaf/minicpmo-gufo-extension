@@ -167,7 +167,18 @@ ordinary startup listen and speak threshold options do not control it.
 {"type":"session.update","session":{"output_modalities":["text"],"tools":[{"type":"function","name":"get_weather","description":"Look up current weather in a city.","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}]}}
 ```
 
-Read complete `function_call` items from `response.output_item.done`.
+Stage `function_call` items from `response.output_item.done` by `response_id`.
+Wait for the matching `response.done` with `response.status` set to
+`completed`. Discard calls for any response you cancelled locally, even
+if it completed before the provider saw the cancellation. Reconnect if
+you discard a call that would otherwise be awaiting a result.
+
+If the provider sees cancellation while handing off a unit with calls,
+it withholds the calls. The response fails with `response.status` set to
+`failed` and the message `Tool delivery cancelled. Reopen the conversation.`
+The native session is waiting on unpublished IDs. Close the connection
+and start a new one at sample zero. Clearing audio cannot recover it.
+
 Use the provider's `call_id`, parse the JSON string `arguments` as an object and
 validate the name and arguments against your own allowed operations.
 Authorize outside the model. The extension never executes functions.
