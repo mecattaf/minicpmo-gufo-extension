@@ -16,8 +16,8 @@ one decoder at startup and one output mode per connection.
 | Two typed questions while sending silence | Four, five | Four, five | Text can steer the same stream without stopping the clock |
 | Observe quietly, release, ask for a code word | lobster | lobster | The microphone still entered context |
 | Quiet input with tools enabled | 3/3 facts | 3/3 facts | Recalled the typed word, ball color and delayed forecast in both output modes |
-| Delayed tool result and intervening question | four, snow | four, snow | One structured Paris call, answer during the wait, then use the result |
-| Correct the task before the result | four, blue | four, blue | The correction superseded the forecast on this example |
+| Delayed tool result and typed intervening question | four, snow | four, snow | One structured Paris call, answer during the wait, then use the result |
+| Typed correction before the result | four, blue | four, blue | The correction superseded the forecast on this example |
 | Text output with images and audio input | No PCM | No PCM | Assistant text can be consumed by a separate renderer |
 | Missing, corrupt or late picture | Reported | Reported | No silent transfer to a later unit |
 | Read a small ID on a 1920 × 1080 desktop at default detail | 3019 | 30 | Both missed 7284. A 640 × 320 crop worked on both |
@@ -79,8 +79,16 @@ For a separate playback example, repeat the command above with
 `--adaptive-buffer --stereo example.wav`. These captures account for
 the first microphone read and play out queued samples at the end.
 The server used the stock 16 kHz English reference and the packaged
-0.45 host. The caller is synthetic. The new response can overlap the
-correction even when the previous speech is cut promptly.
+0.45 host. The caller is synthetic. These captures use v0.2.1.
+
+The early signal in the table above had no words. After an interruption
+the model opened and closed a turn without saying anything, and the
+renderer still made a short sound for it. On Q4 that was about 1 s of
+sound as the caller finished. Version 0.2.1 drops such turns. In two
+replays per decoder and version the first signal after the cut moved from
+287 ms before the caller finished to 3.9 s after on Q4, and from 583 ms
+before to about 3.0 s after on Q8. The answer itself starts at the same
+time as before.
 
 [Q4 stereo](samples/gate-q4.wav) ·
 [Q4 receipt](results/realtime/fullgate4-gate.json) ·
@@ -97,6 +105,28 @@ Compare [Q4 control](results/realtime/yieldbefore4.jsonl) and
 [Q8 control](results/realtime/yieldbefore8.jsonl) and
 [experiment](results/realtime/yieldafter8.jsonl). Each set includes
 four paced and seven accelerated cases.
+
+### Speaking while a tool runs
+
+The rows above type the question and the correction. Here the caller
+speaks both while the Paris call is still open. Results name their city.
+
+| Spoken after the call | Q4_K_M | Q8_0 |
+| --- | --- | --- |
+| Nothing. Result after 4.3 s | Snow in Paris | Snow in Paris |
+| “Actually, not Paris. Check the weather in Berlin instead.” The Paris result arrives after the correction | Second call for Berlin, then sunny in Berlin | Same |
+| “While we wait, please count slowly from one to twenty.” The Paris result arrives before the count starts | Counts to twenty, then snow in Paris | Same |
+
+One paced run per cell on v0.2.0 and one on v0.2.1, with the same
+outcome. Earlier runs whose results said only `{"forecast":"snow"}` made
+Q8 announce snow in Berlin, twice out of twice. The old call still
+finished. Stopping it is up to the application.
+
+Raw results are in [Q4](results/realtime/spoken-v021-Q4_K_M.jsonl) and
+[Q8](results/realtime/spoken-v021-Q8_0.jsonl). Reproduce them with
+[`socket_spoken.py`](socket_spoken.py) and `--echo --cases tool correct
+overlap`. The two clips are eSpeak NG `en-us` at 150 words per minute,
+saved as `correction.wav` and `count.wav` beside `request.wav`.
 
 A quiet hold and a cut also behaved differently when the caller said
 “lobster”. After the hold, Q4 delivered another 27,840 samples without

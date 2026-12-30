@@ -1,3 +1,35 @@
+# MiniCPM-o 5.5 for Gufo · extension v0.2.1
+
+Fixes for interruptions and tools. Models, settings and the Gufo host
+patch are unchanged from v0.2.0.
+
+- **No more stray sound after an interruption.** The model sometimes opens
+  and closes a turn without a word, and v0.2.0 played the sound rendered
+  for it. On Q4 this was about 1 s as the caller finished. Listen again to
+  [Q4](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/v0.2.1/bench/samples/gate-q4.wav)
+  and [Q8](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/v0.2.1/bench/samples/gate-q8.wav).
+  The answer still takes three to four seconds in this replay.
+- **Cancelling a reply that contains a tool call keeps the session.**
+  v0.2.0 needed a new connection.
+- **Running out of context while decoding with tools now reports
+  `context_full`**, as it already did for input.
+- **The example client explains connection and audio device failures**
+  instead of printing a traceback.
+- **Documented limits.** A session with tools does not slide its context
+  and lasts about five minutes at `--context 8192`. Use 32768.
+
+New [spoken tests while a tool runs](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.1/bench/DUPLEX.md#speaking-while-a-tool-runs).
+Both decoders took a spoken correction from Paris to Berlin while the
+first call was open, and counted to twenty while waiting. Say what each
+tool result answers, for example `{"city":"Paris","forecast":"snow"}`.
+Without the city, Q8 took a late Paris result for Berlin.
+
+All callers are synthetic and all tools are fake. The cancelled tool call
+and `context_full` fixes are covered by CPU tests, not by a run with the
+model.
+
+---
+
 # MiniCPM-o 5.5 for Gufo · extension v0.2.0
 
 Talk, type and send camera or screen images on one continuous microphone
@@ -6,8 +38,9 @@ return text to another speech renderer. Both official GGUF decoders,
 **Q4_K_M** and **Q8_0**, use the same interface.
 
 **Spend a few minutes with the [tuning guide](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/TUNING.md).**
-Try talking over a reply, reading a small number on your own screen
-and correcting a request while a tool runs. Start with Q4 and a single
+Try talking over a reply and reading a small number on your own screen.
+The example client declares no tools. The
+[socket replays](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.0/bench/socket_README.md) do. Start with Q4 and a single
 picture slice. Try Q8 on the same conversation before choosing.
 
 ## Results on Strix Halo

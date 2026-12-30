@@ -161,6 +161,12 @@ void Tools::begin(std::int64_t seq, const std::string &user_text, bool interrupt
     }
 }
 
+bool context_full(const omni_context *ctx) {
+    const auto *reason = omni_llm_fail_reason(ctx);
+    return (reason && std::string(reason) == "context_full") ||
+           std::string(omni_fc_protocol_error_code(ctx)) == "context_full";
+}
+
 void Tools::finish(std::int64_t frame_id, Unit &out) {
     // wait_next_frame completes the spoken slot only. The worker must close
     // the non-spoken slot even for LISTEN and even when no calls are pending.
@@ -170,7 +176,9 @@ void Tools::finish(std::int64_t frame_id, Unit &out) {
         (ctx_->live_listen_only && ctx_->fc_last_non_spoken_steps.load() != 0) ||
         stage_ != Stage::committed) {
         stage_ = Stage::failed;
-        throw std::runtime_error("MiniCPM-o function calling unit failed");
+        // Clients reopen on this word. Other protocol text stays private.
+        throw std::runtime_error(context_full(ctx_) ? "MiniCPM-o context_full"
+                                                    : "MiniCPM-o function calling unit failed");
     }
     if (delivering_event_) {
         out.consumed_events.push_back(events_.front().id);

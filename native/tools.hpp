@@ -13,6 +13,7 @@ namespace mcpmo {
 struct Unit;
 
 bool valid_input_text(const std::string &text);
+bool context_full(const omni_context *ctx);
 
 struct ToolCall {
     std::string name;

@@ -19,7 +19,7 @@
       };
       minicpmo-duplex = pkgs.stdenv.mkDerivation {
         pname = "minicpmo-duplex";
-        version = "0.1.0";
+        version = "0.2.1";
         src = pkgs.fetchFromGitHub {
           owner = "OpenBMB";
           repo = "llama.cpp-omni";
@@ -66,7 +66,7 @@
     in {
       packages.${system} = {
         inherit host minicpmo-duplex modules;
-        default = pkgs.runCommand "gufo-minicpmo-0.2.0" {
+        default = pkgs.runCommand "gufo-minicpmo-0.2.1" {
           nativeBuildInputs = [ pkgs.makeWrapper ];
           passthru = { inherit host modules minicpmo-duplex; };
           meta.mainProgram = "gufo";

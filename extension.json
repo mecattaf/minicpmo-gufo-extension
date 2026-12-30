@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "minicpmo",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "api_version": ">= 0.3.141",
   "entry": "minicpmo_register",
   "registration_target": "gufo_minicpmo",
@@ -52,6 +52,12 @@
         "testing"
       ],
       "role": "test"
+    },
+    "minicpmo_realtime_test": {
+      "requires": [
+        "testing"
+      ],
+      "role": "test"
     }
   },
   "packages": [
@@ -67,6 +73,11 @@
     {
       "target": "minicpmo_duplex_test",
       "ctest": "minicpmo.duplex",
+      "check_pr": true
+    },
+    {
+      "target": "minicpmo_realtime_test",
+      "ctest": "minicpmo.realtime",
       "check_pr": true
     }
   ],

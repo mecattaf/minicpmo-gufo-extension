@@ -3,19 +3,16 @@
 @@ -2,7 +2,7 @@
    "schema": 1,
    "name": "minicpmo",
-   "version": "0.2.0",
+   "version": "0.2.1",
 -  "api_version": ">= 0.3.138",
 +  "api_version": ">= 0.3.141",
    "entry": "minicpmo_register",
    "registration_target": "gufo_minicpmo",
    "depends": [],
-@@ -22,6 +22,22 @@
-       ],
-       "target": "gufo_minicpmo",
-       "entry": "minicpmo_duplex_register",
-+      "serving": {
-+        "hip": true
-+      }
+@@ -25,6 +25,22 @@
+       "serving": {
+         "hip": true
+       }
 +    },
 +    {
 +      "id": "minicpmo-realtime",
@@ -29,10 +26,38 @@
 +      ],
 +      "target": "gufo_minicpmo",
 +      "entry": "minicpmo_realtime_register",
-       "serving": {
-         "hip": true
-       }
-@@ -116,5 +132,84 @@
++      "serving": {
++        "hip": true
++      }
+     }
+   ],
+   "targets": {
+@@ -36,6 +52,12 @@
+         "testing"
+       ],
+       "role": "test"
++    },
++    "minicpmo_realtime_test": {
++      "requires": [
++        "testing"
++      ],
++      "role": "test"
+     }
+   },
+   "packages": [
+@@ -52,6 +74,11 @@
+       "target": "minicpmo_duplex_test",
+       "ctest": "minicpmo.duplex",
+       "check_pr": true
++    },
++    {
++      "target": "minicpmo_realtime_test",
++      "ctest": "minicpmo.realtime",
++      "check_pr": true
+     }
+   ],
+   "test_labels": [
+@@ -116,5 +143,84 @@
          }
        ]
      }
@@ -128,3 +153,19 @@
    LINK_LIBRARIES gufo_ext_runtime gufo_ext_core MiniCPMO::Duplex
  )
  
+@@ -17,3 +17,15 @@
+   add_test(NAME minicpmo.duplex COMMAND minicpmo_duplex_test)
+   set_tests_properties(minicpmo.duplex PROPERTIES LABELS "minicpmo;cpu")
+ endif()
++
++gufo_extension_target(
++  NAME minicpmo_realtime_test
++  SOURCES tests/minicpmo_realtime_test.cpp src/minicpmo_speak.cpp
++  LINK_LIBRARIES gufo_ext_runtime gufo_ext_core
++)
++if(TARGET minicpmo_realtime_test)
++  get_target_property(_minicpmo_headers MiniCPMO::Duplex INTERFACE_INCLUDE_DIRECTORIES)
++  target_include_directories(minicpmo_realtime_test PRIVATE ${_minicpmo_headers})
++  add_test(NAME minicpmo.realtime COMMAND minicpmo_realtime_test)
++  set_tests_properties(minicpmo.realtime PROPERTIES LABELS "minicpmo;cpu")
++endif()

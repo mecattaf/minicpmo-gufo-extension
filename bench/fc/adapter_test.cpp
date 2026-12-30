@@ -118,6 +118,7 @@ static void invalid_unit(const std::string &mode) {
     if (mode == "duplicate") e.tool_events.push_back(e.tool_events.back());
     if (mode == "stale") e.input_id = "1";
     if (mode == "protocol") ctx.fc_protocol_error = "private";
+    if (mode == "full") ctx.fc_protocol_error = ctx.fc_protocol_error_code = "context_full";
     if (mode == "encoding") {
         Event warning = e;
         warning.type = Type::Warning;
@@ -131,6 +132,7 @@ static void invalid_unit(const std::string &mode) {
         complete(tools, ctx, e, out);
     } catch (const std::runtime_error &ex) {
         check(std::string(ex.what()).find("private") == std::string::npos);
+        check((std::string(ex.what()).find("context_full") != std::string::npos) == (mode == "full"));
         check(out.calls.empty() && out.consumed_results.empty() && out.consumed_events.empty());
         check(!tools.queue_event("next", "update", error));
         return;
@@ -211,6 +213,17 @@ int main() {
     check(next.consumed_events == IDs{"status"} && next.consumed_results.empty());
     check(step(tools, ctx, 6).consumed_events.empty());
 
+    // A cancelled reply closes its call at once. The next unit is quiet.
+    mcpmo::Tools cut;
+    omni_context stopped;
+    stopped.fc_mode = true;
+    cut.setup(&stopped, {schema}, "system", "voice.wav", true);
+    check(step(cut, stopped, 1).calls.size() == 1);
+    check(cut.result("tc_000001", R"({"status":"cancelled"})", error));
+    stopped.live_listen_only = true;
+    stopped.fc_last_non_spoken_steps = 0;
+    check(step(cut, stopped, 2, "", true).consumed_results == IDs{"tc_000001"});
+
     mcpmo::Tools mixed;
     omni_context fresh;
     fresh.fc_mode = true;
@@ -225,7 +238,7 @@ int main() {
     check(step(mixed, fresh, 3).consumed_events == IDs{"2"});
     for (const char *mode : {"bad-name", "bad-arguments", "quiet", "wrong-event", "missing-result",
                              "internal-id", "start-only", "duplicate", "stale", "encoding", "no-commit",
-                             "protocol", "failed-after-commit"})
+                             "protocol", "full", "failed-after-commit"})
         invalid_unit(mode);
     limits();
     std::cout << "FC adapter checks passed\n";

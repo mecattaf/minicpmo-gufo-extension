@@ -120,6 +120,7 @@ sampling behavior.
 | `--minicpmo-voice PATH` | Required reference WAV for the speaker. |
 | `--minicpmo-startup-listen N` | Force the first N one-second units to listen. Default 3, range 0–3. Zero allows an immediate decision after the first complete unit. |
 | `--minicpmo-speak-threshold P` | Switch to a binary decision at the start of a turn. Begin speech when the probability of speaking exceeds P, strictly between 0 and 1. Omit for native token sampling. |
+| `--minicpmo-tts-temperature T` | Speech-code sampling temperature. Default 0.8, range 0.1–2. See [prosody](PROSODY.md). |
 | `--minicpmo-system TEXT` | Optional instructions in the native duplex prompt, up to 2,048 tokens. For example, ask for concise answers or for the model to wait through pauses. |
 | `--minicpmo-vision` | Load the optional F16 vision model. Pictures otherwise receive `disabled`. |
 | `--minicpmo-max-slices N` | Enable up to 1–9 tiles per picture, plus the overview. The native default is one overview. |

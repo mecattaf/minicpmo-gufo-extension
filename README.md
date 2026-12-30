@@ -23,7 +23,8 @@ notes and measurements](RELEASES.md), [live API](REALTIME.md) and
 or [Q8](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/gate-q8.wav).
 These replays use `--adaptive-buffer --interrupt-dbfs -35`.
 Listen at eight seconds for the caller's correction. The mic trigger
-can stop playback quickly while the model still answers early.
+stops playback quickly. The answer follows about three to four seconds
+after the caller finishes.
 [How we timed it](bench/DUPLEX.md#what-a-stop-sounded-like).
 
 **Earlier model-driven interruption** — [Q4_K_M](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/duplex-q4.wav)
@@ -188,6 +189,12 @@ picture, typed text and listening controls on that same sample clock.
   Avoid layering these patches over an updated upstream voice API.
 - If the bundled module is missing, unset `GUFO_EXTENSIONS_DIR` before
   starting the packaged Gufo. An inherited setting overrides its default.
+- Typed input and text output still need a running audio stream, which
+  can be silent. There is no plain text chat. Changing between text and
+  spoken output needs a new session.
+- A session with tools does not slide its context. At `--context 8192` it
+  lasts about five minutes. Use 32768 and see
+  [the limit](REALTIME.md#hand-off-a-task).
 - A server admits one conversation at a time. Connections share weights.
   Each reconnect gets fresh context. Keep the socket on loopback or use a
   secure tunnel. The built-in browser page uses turn-based controls.

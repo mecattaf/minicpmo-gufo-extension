@@ -291,7 +291,7 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
         throw std::runtime_error("MiniCPM-o inference timed out or submission failed");
     ctx->live_user_text.clear();
     if (!result.ok || result.frame_id != id || result.user_seq != frame.user_seq) {
-        const auto *reason = ctx->llm_fail_reason.load();
+        const auto *reason = context_full(ctx) ? "context_full" : ctx->llm_fail_reason.load();
         throw std::runtime_error("MiniCPM-o unit " + std::to_string(id) +
                                  " failed: " + (reason ? reason : "failed or mismatched result"));
     }

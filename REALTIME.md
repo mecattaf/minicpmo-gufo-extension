@@ -108,15 +108,16 @@ disappear when a whole screen is scaled down.
    and future units are rejected by the host. A model can still guess when
    it has no image. Check the receipt before trusting an answer.
 3. Group output by `turn_id` and `turn_end`. Zero means no active spoken
-   turn. `decision` is `speak` or `listen`. A listening unit can still
+   turn. `decision` is `speak` or `listen`. A turn the model opens and
+   closes without a word counts as `listen` and sends no sound. A listening unit can still
    publish a tool call when quiet observation is off. `response.done`
    closes a single output unit. Keep reading for the next one.
 4. `decision_ms` measures native frame processing to the spoken decision
    and text. `total_ms` measures through the processed receipt, including
    pending tool decoding. Speaking units can still be synthesizing.
    Check `response.done.response.timings` for optional final durations.
-   `context_tokens` estimates occupied model cache cells. Context can
-   shrink after eviction. Use client timestamps for playback and network
+   `context_tokens` estimates occupied model cache cells. Without tools it
+   can shrink after eviction. With tools it only grows. Use client timestamps for playback and network
    latency. A text delta can be ahead of the sound it describes.
 
 `input_audio_buffer.clear` discards the partial samples and staged
@@ -175,20 +176,27 @@ if it completed before the provider saw the cancellation. Reconnect if
 you discard a call that would otherwise be awaiting a result.
 
 If the provider sees cancellation while handing off a unit with calls,
-it withholds the calls. The response fails with `response.status` set to
-`failed` and the message `Tool delivery cancelled. Reopen the conversation.`
-The native session is waiting on unpublished IDs. Close the connection
-and start a new one at sample zero. Clearing audio cannot recover it.
+it withholds the calls and reports `response.status` as `cancelled`. The
+model is told they were cancelled during the next unit, which stays quiet.
+Keep sending audio. The withheld IDs never appear in `consumed_results`.
+Version 0.2.0 failed the response here and needed a new connection.
 
 Use the provider's `call_id`, parse the JSON string `arguments` as an object and
 validate the name and arguments against your own allowed operations.
 Authorize outside the model. The extension never executes functions.
+If you stop a job, still send one final output for its `call_id`, for
+example `{"status":"cancelled"}`. The model otherwise keeps waiting for it.
 While waiting, continue sending audio and reading events. When the result
 is available, use the matching ID from that connection, for example
 
 ```json
-{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"tc_000001","output":"{\"forecast\":\"snow\"}"}}
+{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"tc_000001","output":"{\"city\":\"Paris\",\"forecast\":\"snow\"}"}}
 ```
+
+Say what each result answers, for example
+`{"city":"Paris","forecast":"snow"}`. In a spoken correction from Paris to
+Berlin, a late `{"forecast":"snow"}` made Q8 report snow in Berlin in both
+runs. With the city named, both decoders waited for the right result.
 
 A successful receipt is `conversation.item.created`. An accepted result
 enters the next unit. Up to 64 calls can be outstanding, with up to 64 KiB
@@ -196,6 +204,13 @@ per output string, without NUL. Duplicate, unknown and cross-session results mus
 of the stream. IDs are local to the connection and may repeat on reconnect.
 Discard old callbacks on disconnect. An unfinished call may resume after
 quiet observation. Check the user's latest instructions before acting.
+
+Context does not slide in a session with tools. It ends with an error that
+contains `context_full` once about 512 cells remain. Mostly quiet input
+used about 24 cells per second, so 8,192 lasted 298 seconds in one run. A
+run with `--context 32768` used 23,792 cells over 948 seconds. Speech,
+pictures and results use more. Start the server with 32768 for tools,
+watch `context_tokens` and reconnect before the limit.
 
 Keep secrets out of tool results. The model sees their contents and may
 repeat them. Structured transport keeps protocol data separate from speech

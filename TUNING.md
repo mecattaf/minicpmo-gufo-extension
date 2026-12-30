@@ -32,7 +32,7 @@ client has no acoustic echo cancellation.
 | Old speech continues over a correction | Press `x` then Enter and keep talking | Client and next available unit |
 | Small screen text is wrong | Send a tight crop before increasing detail | Picture source |
 | Input falls further behind every second | Reduce image frequency and detail. Check completion lag | Client and server |
-| A long session runs out of context | Increase `--context` and monitor `context_tokens` | Restart Gufo |
+| A long session, or any session with tools, runs out of context | Increase `--context` (32768 with tools) and monitor `context_tokens` | Restart Gufo |
 | You want text only or a different speech engine | Choose `--text-output` or `output_modalities: ["text"]` | New connection |
 
 ## Slow first reply or premature speech
@@ -155,7 +155,8 @@ on processed receipts. A queued ID alone cannot establish consumption.
 Authorize tools in your application and keep task state outside Gufo.
 Scope callbacks to their connection because IDs can repeat after reconnect.
 
-Budget tool sessions separately. The function-calling window is off by
+Budget tool sessions separately. Their context never slides, so 8,192
+lasts about five minutes. Start with `--context 32768`. The function-calling window is off by
 default. `OMNI_O5_FC_WINDOW=1` is experimental. See the [tool endurance
 and exhaustion probes](bench/fc/README.md) before enabling it. On
 `context_full` or a failed response, reopen with fresh context and

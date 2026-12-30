@@ -9,6 +9,7 @@
 #include <gufo/ext/generated/minicpmo_constants.hpp>
 #include <gufo/ext/options.hpp>
 #include <gufo/ext/registry.hpp>
+#include <set>
 #include <string_view>
 #include <utility>
 
@@ -161,10 +162,12 @@ public:
         engine_ = std::make_unique<mcpmo::Duplex>(model_, session_);
       mcpmo::Input empty;
       empty.stream_text = stream_text_;
-      auto result =
-          mic_.append(*engine_, pcm, annotation_ ? *annotation_ : empty);
+      auto input = annotation_ ? *annotation_ : empty;
+      input.interrupt |= interrupt_;
+      auto result = mic_.append(*engine_, pcm, input);
       if (!result)
         return true;
+      interrupt_ = false;
       const int applied =
           annotation_ && result->picture == mcpmo::Picture::accepted
               ? annotation_->max_slices
@@ -172,6 +175,18 @@ public:
       annotation_.reset();
       auto& unit = *result;
       seq_ = unit.seq;
+      // The client never saw these calls, so it gets no receipt for them.
+      std::erase_if(unit.consumed_results,
+                    [&](const auto& id) { return withheld_.erase(id) != 0; });
+      // The model can open and close a turn without a word, often right after
+      // an interruption. The renderer still makes a short sound for it.
+      if (unit.speak && !speaking_ && unit.turn_ended && unit.text.empty() &&
+          unit.calls.empty()) {
+        if (unit.audio_pending)
+          engine_->finish_audio(unit);
+        unit.pcm.clear();
+        unit.speak = unit.turn_ended = false;
+      }
       starts_reply_ = unit.speak && !speaking_;
       if (starts_reply_)
         ++turn_;
@@ -215,11 +230,18 @@ public:
     };
     const auto cancel = [&] {
       reply->cancelled = true;
-      // The native manager already owns these IDs. No result can arrive for
-      // an unpublished call, so this conversation cannot safely continue.
-      if (!unit.calls.empty()) {
-        failed_ = true;
-        return Fail(error, "Tool delivery cancelled. Reopen the conversation.");
+      // The native manager waits for a result to every call it parsed, but
+      // the client never sees these. Close them and keep the next unit quiet
+      // so the model takes that in without announcing it.
+      for (const auto& call : unit.calls) {
+        std::string problem;
+        if (!engine_->add_tool_output(call.call_id,
+                                      R"({"status":"cancelled"})", problem)) {
+          failed_ = true;
+          return Fail(error, "Tool delivery cancelled. Reopen the conversation.");
+        }
+        withheld_.insert(call.call_id);
+        interrupt_ = true;
       }
       // Only the first SPEAK unit owns a fresh pre-reply snapshot.
       // Later units can contain new input even before the first PCM.
@@ -312,7 +334,9 @@ private:
   std::optional<Processed> processed_;
   std::int64_t seq_ = 0, turn_ = 0;
   const bool stream_text_ = !std::getenv("MCPMO_WAIT_FOR_PCM");
+  std::set<std::string> withheld_;
   bool failed_ = false, speaking_ = false, starts_reply_ = false;
+  bool interrupt_ = false;
 };
 
 // One native context at a time. Preload before the server reports ready.

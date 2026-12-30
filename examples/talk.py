@@ -322,6 +322,8 @@ async def run(args):
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
                 task.result()
+            if tasks[1] in done:
+                print("\n[Gufo closed the connection]", file=sys.stderr)
         finally:
             for task in tasks:
                 task.cancel()
@@ -356,9 +358,24 @@ def options(argv=None):
 
 
 if __name__ == "__main__":
+    args = options()
     try:
-        asyncio.run(run(options()))
+        from websockets.exceptions import WebSocketException
+    except ImportError:
+        raise SystemExit("Install the Python package websockets, version 16 or 17.") from None
+    try:
+        asyncio.run(run(args))
     except KeyboardInterrupt:
         pass
     except RuntimeError as error:
         raise SystemExit(str(error)) from None
+    except EOFError:
+        raise SystemExit("The microphone stream ended. Check pw-record.") from None
+    except FileNotFoundError as error:
+        raise SystemExit(f"Cannot start {error.filename}. Install PipeWire tools.") from None
+    except OSError as error:
+        raise SystemExit(f"Cannot reach Gufo or the audio devices ({error}). "
+                         "Wait until the server has loaded the model.") from None
+    except WebSocketException as error:
+        raise SystemExit(f"Connection to Gufo ended ({error}). "
+                         "Reconnect to start a fresh conversation.") from None
