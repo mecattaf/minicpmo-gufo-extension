@@ -175,16 +175,21 @@ picture, typed text and listening controls on that same sample clock.
 
 ## Scope and compatibility
 
-- Gufo 0.45.0 is the floor. Stock v0.45.0 supports continuous CLI input.
-  [Gufo #2707](https://github.com/gufo-org/gufo/pull/2707) proposes the
-  continuous socket. This checkout also needs the follow-up for annotations,
+- This release needs Gufo 0.45.0 with the packaged host patch, which the
+  flake applies. It does not build on stock v0.46.0 or on current `main`.
+  Stock v0.45.0 (API 0.3.138) refuses the manifest (`>= 0.3.141`); for
+  continuous CLI input there, follow the [CLI-only
+  steps](packaging/README.md).
+  [Gufo #2707](https://github.com/gufo-org/gufo/pull/2707) merged after
+  v0.46.0 with a continuous socket whose interface differs from this one. This checkout also needs the follow-up for annotations,
   unit receipts and asynchronous tool results, plus the separate change for
   [application updates and detail selection](REALTIME.md#application-events-and-per-picture-detail). The flake carries both in
   the [release patch](packaging/gufo-0.45-duplex.patch). A separate
-  [main patch](packaging/gufo-main-duplex.patch) targets a8c1d609.
+  [main patch](packaging/gufo-main-duplex.patch) targets a8c1d609 and no
+  longer applies to `main`.
   Use one matching patch and rebuild the module against that host.
   Each speaking unit here ends a response. Group them by turn ID.
-  The revised upstream proposal groups several units into one response.
+  The merged upstream version groups several units into one response.
   Its SDK differs. An API version check alone cannot establish compatibility.
   Avoid layering these patches over an updated upstream voice API.
 - If the bundled module is missing, unset `GUFO_EXTENSIONS_DIR` before
