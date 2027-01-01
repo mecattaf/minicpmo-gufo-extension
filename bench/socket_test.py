@@ -7,11 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
-from unittest.mock import patch
 import wave
 
 import socket_tools
-from socket_talk import Loopback, talk
 from render import buffered, immediate
 from socket_report import check_wav, schedule, summarize
 from timeline import Playback
@@ -340,57 +338,6 @@ class ScriptedSocket:
 
 
 class Transport(unittest.IsolatedAsyncioTestCase):
-    async def test_example_with_scripted_packets_and_a_late_old_reply(self):
-        frames = bytearray()
-        queue = asyncio.Queue()
-        tone = base64.b64encode(b"\x00\x40" * 28000).decode()
-
-        class Fake:
-            async def __aiter__(self):
-                while True:
-                    yield json.dumps(await queue.get())
-
-            async def send(self, message):
-                e = json.loads(message)
-                if e["type"] == "input_audio_buffer.clear":
-                    queue.put_nowait(dict(type="input_audio_buffer.cleared", sample_start=len(frames)//2))
-                    return
-                if e["type"] == "input_audio_buffer.annotate":
-                    if e.get("interrupt"):
-                        queue.put_nowait(dict(type="response.output_audio.delta", delta=tone))
-                        queue.put_nowait(dict(type="response.output_audio_transcript.delta", delta="old"))
-                    self.note = e
-                    return
-                frames.extend(base64.b64decode(e["audio"]))
-                seq, rest = divmod(len(frames), SECOND)
-                if rest:
-                    return
-                note = getattr(self, "note", {})
-                self.note = {}
-                queue.put_nowait(dict(type="input_audio_buffer.processed", seq=seq,
-                                       sample_start=(seq-1)*RATE, sample_end=seq*RATE,
-                                       listen_only=note.get("listen_only", False),
-                                       interrupt=note.get("interrupt", False),
-                                       text_accepted=note.get("text") == "What was the code word?",
-                                       turn_id=1 if seq < 12 else 2, turn_end=seq == 12,
-                                       decision="speak" if seq in (5, 12) else "listen"))
-                if seq in (5, 12):
-                    queue.put_nowait(dict(type="response.output_audio.delta", delta=tone))
-                    queue.put_nowait(dict(type="response.output_audio_transcript.delta",
-                                          delta="Five" if seq == 5 else "Lobster"))
-
-        sleep = asyncio.sleep
-        for enabled in (False, True):
-            frames.clear()
-            io = Loopback(b"\x80\x20" * (14*RATE), talk.Conversation(adaptive_buffer=enabled))
-            with patch("socket_talk.asyncio.sleep", lambda _: sleep(0)):
-                await asyncio.wait_for(io.exercise(Fake()), 5)
-            self.assertEqual(frames, io.source)
-            self.assertEqual(io.report["after"], "Lobster")
-            self.assertEqual(io.report["suppressed_samples"], 28000)
-            self.assertEqual(io.report["reserves"], [dict(seq=5, ms=150)] if enabled else [])
-            self.assertEqual(io.played[6*SECOND:11*SECOND], SILENCE * 5)
-
     async def test_old_client_and_recovery(self):
         args = SimpleNamespace(mode="audio", no_vision=False, fast=True, cancel=False)
         for case in ("legacy", "reject"):

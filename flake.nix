@@ -1,6 +1,8 @@
 {
   description = "MiniCPM-o 5.5 duplex conversations for Gufo on Strix Halo";
-  inputs.gufo.url = "github:gufo-org/gufo/3b440f2445c2901626220821dc0f0ebb7b6a52c1";
+  # Needs the voice conversation items of gufo-org/gufo#2771. Until Gufo has
+  # them, build with --override-input gufo path:/a/checkout/that/does.
+  inputs.gufo.url = "github:gufo-org/gufo/32bb4fd5e166847e1568d74acd025118c619227b";
   inputs.nixpkgs.follows = "gufo/nixpkgs";
   nixConfig = {
     extra-substituters = [ "https://gufo.cachix.org" ];
@@ -14,9 +16,7 @@
       pkgs = nixpkgs.legacyPackages.${system};
       packages = gufo.packages.${system};
       extensionModules = pkgs.callPackage "${gufo}/.devops/nix/extension-modules.nix" { };
-      host = packages.release.overrideAttrs {
-        patches = [ ./packaging/gufo-0.45-duplex.patch ];
-      };
+      host = packages.release;
       minicpmo-duplex = pkgs.stdenv.mkDerivation {
         pname = "minicpmo-duplex";
         version = "0.2.1";

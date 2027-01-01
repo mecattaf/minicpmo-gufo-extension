@@ -1,5 +1,10 @@
 # Vision on a continuous microphone clock
 
+> These recordings and the scripts that made them belong to v0.2.1, which
+> used its own events on a patched Gufo 0.45.0. To repeat them, check out
+> the `v0.2.1` tag. Some of the scripts named here exist only there.
+> [items](items/README.md) tests the current events.
+
 The client can attach one picture to each second of audio. The maximum
 input cadence is 1 fps. At 0.5 fps a frame arrives every second unit.
 At 0.25 fps it arrives every fourth unit. The microphone still sends

@@ -1,5 +1,10 @@
 # What worked in one Gufo conversation
 
+> These recordings and the scripts that made them belong to v0.2.1, which
+> used its own events on a patched Gufo 0.45.0. To repeat them, check out
+> the `v0.2.1` tag. Some of the scripts named here exist only there.
+> [items](items/README.md) tests the current events.
+
 Tested on a Framework Desktop with a Ryzen AI Max+ 395, Radeon 8060S
 (gfx1151), 128 GB shared memory and Gufo 0.45.0 on 30 December 2026.
 The host includes the [duplex extension API changes](../packaging/README.md).
@@ -218,7 +223,7 @@ from the cancelled unit. Both answered the same question again on the
 following unit. Clients should retire that provisional caption. This
 race can go either way. Check the final response status.
 
-The [client control replay](socket_talk.py) exercised the actual
+The [client control replay](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.1/bench/socket_talk.py) exercised the actual
 example client against Gufo with a simulated audio device. After
 attenuating and restoring live samples it removed 11,040 queued
 samples on Q4 and 12,480 on Q8. Each discarded a further 24,000

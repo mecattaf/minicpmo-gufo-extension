@@ -30,7 +30,7 @@ struct Input {
     std::int64_t seq = 0; // 1-based. Zero selects the next unit automatically.
     std::string text;
     bool listen_only = false;
-    bool stream_text = false; // Return early unless an input receipt requires PCM completion.
+    bool stream_text = false; // Return before the speech is rendered.
     bool interrupt = false; // Discard pending speech before observing this unit.
     std::optional<std::int64_t> image_seq;
     std::vector<std::uint8_t> image;
@@ -47,8 +47,7 @@ struct SessionOptions {
 
 struct Unit {
     std::vector<ToolCall> calls;
-    // Public IDs from the successfully committed input slot, including LISTEN.
-    std::vector<std::string> consumed_events;
+    // Call IDs of the tool results this unit read, also when it only listens.
     std::vector<std::string> consumed_results;
     bool speak = false;
     bool final = false;
@@ -68,6 +67,9 @@ struct Unit {
     double total_ms = 0; // Wall time through voice output
 };
 
+// What submit accepts: PNG or JPEG, up to 16384 pixels a side and 64 Mi in all.
+bool valid_picture(const std::vector<std::uint8_t> &encoded);
+
 // A runner may share weights across consecutive conversations. The KV cache,
 // prompt, audio state and workers always belong to one Duplex instance.
 class Model {
@@ -85,10 +87,6 @@ public:
     explicit Duplex(const Config &config);
     explicit Duplex(const Model &model);
     Duplex(const Model &model, const SessionOptions &session);
-    // Tool sessions only. FIFO of 8, one per unit without typed text or interruption.
-    // UTF-8, no NUL. ID 1..64 bytes, text 1..1024 bytes. Accepted IDs cannot
-    // be reused within the session (4096 distinct IDs). Rejection allows retry.
-    bool queue_event(const std::string &id, const std::string &text, std::string &error);
     bool add_tool_output(const std::string &call_id, const std::string &output, std::string &error);
     ~Duplex();
     Unit step(const float *pcm, std::size_t count,

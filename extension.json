@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "minicpmo",
   "version": "0.2.1",
-  "api_version": ">= 0.3.141",
+  "api_version": ">= 0.3.158",
   "entry": "minicpmo_register",
   "registration_target": "gufo_minicpmo",
   "depends": [],

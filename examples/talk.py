@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import base64
 import json
+import mimetypes
 import struct
 import sys
 from collections import deque
@@ -49,42 +50,6 @@ class Audio:
         return SILENCE if self.muted else mic, output
 
 
-class AdaptiveReserve:
-    """Reserve once per speech onset. Measure PCM arrivals on the microphone clock."""
-    def __init__(self):
-        self.recent = []
-        self.turn = self.unit = None
-
-    def processed(self, event):
-        if event.get("listen_only") or event.get("interrupt"):
-            self.turn = self.unit = None
-            return
-        self.unit = event if event.get("decision") == "speak" else None
-
-    def padding(self, pcm, position, blocked):
-        # A receipt may have no audio or several deltas. Only the first
-        # nonempty delta can start a reserve or contribute a lag sample.
-        if not pcm or self.unit is None:
-            return 0
-        unit, self.unit = self.unit, None
-        turn = unit.get("turn_id")
-        fresh = turn != self.turn
-        self.turn = turn
-        if blocked or not turn or not any(pcm):
-            return 0
-        # Delay relative to the end of this input unit, in 24 kHz samples.
-        # A local hold freezes both the mic clock and playout.
-        lag = position + FRAME // 2 - unit["sample_end"]
-        reserve = 0
-        if fresh and unit.get("turn_end") is False:
-            reserve = 150 * RATE // 1000
-            if self.recent:
-                target = max(self.recent) - lag + FRAME // 2
-                reserve = max(40 * RATE // 1000, min(reserve, target))
-        self.recent = (self.recent + [lag])[-4:]
-        return 2 * reserve
-
-
 class InterruptGate:
     """Arm after 240 ms of quiet. Check 40 ms RMS windows on the mic clock."""
     def __init__(self, dbfs):
@@ -114,105 +79,105 @@ class InterruptGate:
         return False
 
 
+def message(role, *content):
+    return dict(type="conversation.item.create", item=dict(type="message", role=role, content=list(content)))
+
+
+def picture(path, detail="high"):
+    """A PNG or JPEG file as a user message. The model reads no WebP."""
+    kind = mimetypes.guess_type(path)[0]
+    if kind not in ("image/png", "image/jpeg"):
+        raise ValueError("Use a .png or .jpg file.")
+    with open(path, "rb") as file:
+        data = file.read(3 << 20 | 1)
+    if len(data) > 3 << 20:
+        raise ValueError("Use a picture of at most 3 MiB.")
+    url = f"data:{kind};base64,{base64.b64encode(data).decode()}"
+    return message("user", dict(type="input_image", image_url=url, detail=detail))
+
+
 class Conversation(Audio):
-    """Reserve at most one annotation per input second on the same socket as the PCM."""
-    def __init__(self, buffer_ms=0, duck_db=12, text_output=False, annotations=True,
-                 adaptive_buffer=False, interrupt_dbfs=None):
+    """Turns terminal commands into events for the socket that carries the PCM."""
+    def __init__(self, buffer_ms=0, duck_db=12, text_output=False, features=None, interrupt_dbfs=None):
         super().__init__(buffer_ms, duck_db)
-        if adaptive_buffer and (not annotations or text_output or buffer_ms):
-            raise RuntimeError("Adaptive buffering requires timed voice output without a fixed reserve.")
-        self.reserve = AdaptiveReserve() if adaptive_buffer else None
-        if interrupt_dbfs is not None and (not annotations or text_output):
-            raise RuntimeError("Automatic interruption requires timed voice output.")
         self.gate = InterruptGate(interrupt_dbfs) if interrupt_dbfs is not None else None
         self.text_output = text_output
-        self.annotations = annotations
-        self.position = 0
-        self.processed_end = 0
-        self.annotated = self.interrupt_at = None
-        self.observe = False
-        self.words = ""
+        self.features = features or {}
+        self.outbox = deque()
+        self.sent = 0
+        self.response = self.stale = None
 
     def tick(self, mic):
-        if self.gate and not (self.paused or self.muted or self.observe or self.interrupt_at is not None):
+        if self.gate and not (self.paused or self.muted):
             # Consume a speech onset even when idle. Only cut queued playout.
             if self.gate.trigger(mic) and self.pending:
                 self.command("x")
         return super().tick(mic)
 
-    def append(self, pcm):
-        if self.reserve:
-            blocked = self.paused or self.observe or self.interrupt_at is not None
-            self.buffer_bytes = self.reserve.padding(pcm, self.position, blocked)
-        super().append(pcm)
+    def queue(self, event):
+        self.sent += 1
+        self.outbox.append(dict(event, event_id=f"talk_{self.sent}"))
 
     def command(self, line):
-        key = line.strip().lower()
+        line = line.strip()
+        key = line.lower()
+        text = line.partition(" ")[2].strip()
         if not key:
             self.paused = not self.paused
         elif key == "d" and not self.text_output:
             self.ducked = not self.ducked
         elif key == "m":
             self.muted = not self.muted
-        elif not self.annotations:
-            raise ValueError("This server has no timed input controls.")
-        elif key == "l":
-            self.observe = not self.observe
         elif key == "x":
+            # The reply that is open now may still send audio. Drop that too.
             self.pending.clear()
-            start = self.position // RATE * RATE
-            # An already annotated unit cannot be changed. Ignore earlier
-            # output until the server processes this particular interruption.
-            if self.interrupt_at != start:
-                self.interrupt_at = start + RATE if self.annotated == start else start
+            self.stale = self.response
+            self.queue(dict(type="response.cancel"))
         elif key.startswith("/say "):
-            text = line.strip()[5:].strip()
-            if self.words:
-                raise ValueError("A typed message is still waiting for its input unit.")
-            if not text or "\0" in text or len(text.encode()) > 2048:
-                raise ValueError("Use 1 to 2048 UTF-8 bytes without NUL.")
-            self.words = text
+            self.queue(message("user", dict(type="input_text", text=text)))
+        elif key.startswith("/note "):
+            if not self.features.get("system_messages"):
+                raise ValueError("This server takes no application messages.")
+            self.queue(message("system", dict(type="input_text", text=text)))
+        elif key.startswith("/look "):
+            if not self.features.get("images"):
+                raise ValueError("This server takes no pictures. Start it with --minicpmo-vision.")
+            self.queue(picture(text))
         else:
             raise ValueError("Unknown command.")
-        if self.gate and key in ("", "m", "l", "x"):
+        if self.gate and key in ("", "m", "x"):
             self.gate.reset()
 
-    def before_packet(self):
-        # Called only for a packet that will actually be sent. A hold freezes
-        # this clock. Muting still sends every frame, filled with zeros.
-        if self.annotations and self.position - self.processed_end >= 5 * RATE:
-            raise RuntimeError("Five seconds of microphone input await processing. "
-                               "Reconnect to start a fresh conversation.")
-        start = self.position // RATE * RATE
-        self.position += FRAME // 2
-        interrupt = self.interrupt_at == start
-        if self.annotated == start or not (interrupt or self.observe or self.words):
-            return None
-        self.annotated = start
-        note = dict(type="input_audio_buffer.annotate", sample_start=start,
-                    listen_only=self.observe or interrupt)
-        if interrupt:
-            note["interrupt"] = True
-        if self.words:
-            note["text"], self.words = self.words, ""
-        return note
-
-    def processed(self, event):
-        # This client never clears the input buffer. Every completed second,
-        # even silence, must advance the exclusive end by exactly one unit.
-        end = event.get("sample_end")
-        if type(end) is not int or end != self.processed_end + RATE or end > self.position:
-            raise RuntimeError("Unexpected microphone sample_end. Reconnect to start a fresh conversation.")
-        self.processed_end = end
-        if self.reserve:
-            self.reserve.processed(event)
-        if self.interrupt_at is None or event["sample_start"] < self.interrupt_at:
-            return
-        if (event["sample_start"] != self.interrupt_at or not event.get("interrupt")
-                or not event.get("listen_only") or event["decision"] != "listen"):
-            raise RuntimeError("Gufo did not confirm the requested interruption")
-        self.interrupt_at = None
-        print("\n[Interruption processed]", file=sys.stderr)
+    def received(self, event):
+        """Apply one server event. Returns assistant text to print."""
+        kind = event["type"]
+        if kind == "error":
+            error = event["error"]
+            if not str(error.get("event_id", "")).startswith("talk_"):
+                raise RuntimeError(error)
+            print(f"\n[Refused: {error['message']}]", file=sys.stderr)
+        elif kind == "conversation.item.consumed":
+            print("\n[The model has read your message]", file=sys.stderr)
+        elif kind == "response.created":
+            self.response = event["response"]["id"]
+        elif kind == "response.done":
+            self.response = None
+            status = event["response"]["status"]
+            details = event["response"].get("status_details") or {}
+            if status == "failed":
+                reason = (details.get("error") or {}).get("message") or "no error details"
+                raise RuntimeError(f"Gufo response failed: {reason}")
+            if status == "cancelled":  # by us, or because the model yielded
+                self.pending.clear()
+        elif event.get("response_id") == self.stale is not None:
+            pass
+        elif kind == "response.output_audio.delta":
+            if self.text_output:
+                raise RuntimeError("Unexpected audio in text mode")
+            self.append(base64.b64decode(event["delta"], validate=True))
+        elif kind in ("response.output_audio_transcript.delta", "response.output_text.delta"):
+            return event["delta"]
+        return ""
 
 
 async def pump(ws, audio, mic, speaker):
@@ -222,33 +187,16 @@ async def pump(ws, audio, mic, speaker):
         if speaker is not None:
             speaker.write(play)
             await speaker.drain()
+        while audio.outbox:
+            await ws.send(json.dumps(audio.outbox.popleft()))
         if send is not None:
-            note = audio.before_packet()
-            if note:
-                await ws.send(json.dumps(note))
             await ws.send(json.dumps(dict(type="input_audio_buffer.append",
                                           audio=base64.b64encode(send).decode())))
 
 
 async def receive(ws, audio):
-    async for message in ws:
-        event = json.loads(message)
-        if event["type"] == "error":
-            raise RuntimeError(event["error"])
-        if event["type"] == "response.done" and event["response"]["status"] == "failed":
-            details = event["response"].get("status_details") or {}
-            reason = (details.get("error") or {}).get("message") or "no error details"
-            raise RuntimeError(f"Gufo response failed: {reason}")
-        if audio.annotations and event["type"] == "input_audio_buffer.processed":
-            audio.processed(event)
-        if audio.interrupt_at is not None:
-            continue
-        if event["type"] == "response.output_audio.delta":
-            if audio.text_output:
-                raise RuntimeError("Unexpected audio in text mode")
-            audio.append(base64.b64decode(event["delta"], validate=True))
-        if event["type"] in ("response.output_audio_transcript.delta", "response.output_text.delta"):
-            print(event["delta"], end="", flush=True)
+    async for raw in ws:
+        print(audio.received(json.loads(raw)), end="", flush=True)
 
 
 async def controls(audio):
@@ -260,25 +208,19 @@ async def controls(audio):
               "m toggles mic mute, q quits.", file=sys.stderr)
         if not audio.text_output:
             print(f"d lowers/restores playback by {audio.duck_db} dB.", file=sys.stderr)
-        if audio.annotations:
-            print("x interrupts, l toggles listen-only, /say TEXT sends a message.", file=sys.stderr)
+        print("x interrupts, /say TEXT sends a message, /note TEXT an application message, "
+              "/look FILE a picture.", file=sys.stderr)
         while line := await stream.readline():
             if line.strip().lower() == b"q":
                 return
             try:
                 audio.command(line.decode("utf-8"))
-            except ValueError as e:
+            except (ValueError, OSError) as e:
                 print(e, file=sys.stderr)
                 continue
             state = ["paused" if audio.paused else "running", "mic muted" if audio.muted else "mic on"]
             if not audio.text_output:
                 state.append(f"-{audio.duck_db} dB" if audio.ducked else "normal volume")
-            if audio.observe:
-                state.append("listen-only")
-            if audio.interrupt_at is not None:
-                state.append("interrupt pending")
-            if audio.words:
-                state.append("message queued")
             print("\n[" + ", ".join(state) + "]", file=sys.stderr)
     finally:
         pipe.close()
@@ -296,17 +238,16 @@ async def run(args):
         event = json.loads(await asyncio.wait_for(ws.recv(), 120))
         if event["type"] != "session.created":
             raise RuntimeError(event)
-        duplex = event["session"].get("duplex", {})
-        annotations = duplex.get("unit_samples") == RATE and duplex.get("annotations", False)
-        if args.interrupt_dbfs is not None and (annotations is not True or duplex.get("interrupt") is not True):
-            raise RuntimeError("--interrupt-dbfs requires timed annotations and interrupt support.")
+        if not event["session"].get("duplex"):
+            raise RuntimeError("This server holds no continuous conversations.")
+        features = event["session"].get("item_features")
         if args.text_output:
             await ws.send(json.dumps(dict(type="session.update", session={"output_modalities": ["text"]})))
             update = json.loads(await asyncio.wait_for(ws.recv(), 120))
             if update["type"] != "session.updated" or update["session"]["output_modalities"] != ["text"]:
                 raise RuntimeError(update.get("error", "Text output unavailable"))
-        audio = Conversation(args.buffer_ms, args.duck_db, args.text_output, annotations,
-                             args.adaptive_buffer, args.interrupt_dbfs)
+        audio = Conversation(args.buffer_ms, args.duck_db, args.text_output, features,
+                             args.interrupt_dbfs)
         fmt = ["--raw", "--format", "s16", "--rate", str(RATE), "--channels", "1",
                "--latency", "20ms", "-"]
         playback = None
@@ -334,10 +275,7 @@ def options(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--url", default="ws://127.0.0.1:19067/v1/realtime")
     p.add_argument("--text-output", action="store_true", help="print spoken text without audio playback")
-    reserve = p.add_mutually_exclusive_group()
-    reserve.add_argument("--buffer-ms", type=int, default=0, help="prefill on an empty playback queue (0 to 500)")
-    reserve.add_argument("--adaptive-buffer", action="store_true",
-                         help="reserve up to 150 ms once at speech onset using timed unit receipts")
+    p.add_argument("--buffer-ms", type=int, default=0, help="prefill on an empty playback queue (0 to 500)")
     p.add_argument("--duck-db", type=int, default=12,
                    help="playback reduction toggled by d + Enter (1 to 60 dB, default 12, starts off)")
     p.add_argument("--interrupt-dbfs", type=float, metavar="DBFS",
@@ -348,8 +286,6 @@ def options(argv=None):
             p.error("--interrupt-dbfs requires audio output")
         if not -96 <= args.interrupt_dbfs <= 0:
             p.error("--interrupt-dbfs must be -96 to 0")
-    if args.adaptive_buffer and args.text_output:
-        p.error("--adaptive-buffer requires audio output")
     if not 0 <= args.buffer_ms <= 500:
         p.error("--buffer-ms must be 0 to 500")
     if not 1 <= args.duck_db <= 60:

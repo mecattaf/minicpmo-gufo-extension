@@ -21,7 +21,7 @@ notes and measurements](RELEASES.md), [live API](REALTIME.md) and
 **Hear the example client cut playback** on
 [Q4](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/gate-q4.wav)
 or [Q8](https://raw.githubusercontent.com/mecattaf/minicpmo-gufo-extension/main/bench/samples/gate-q8.wav).
-These replays use `--adaptive-buffer --interrupt-dbfs -35`.
+These replays use v0.2.1 with `--adaptive-buffer --interrupt-dbfs -35`.
 Listen at eight seconds for the caller's correction. The mic trigger
 stops playback quickly. The answer follows about three to four seconds
 after the caller finishes.
@@ -65,12 +65,19 @@ for the initial implementation.
 ## Install
 
 Requires Linux x86-64, gfx1151, ROCm device access and Nix with flakes.
-The flake pins Gufo **v0.45.0**, applies the voice API change and uses
-Gufo's own SDK module installer. It provides an isolated executable.
+The flake uses an unpatched Gufo and its own SDK module installer. It
+provides an isolated executable.
 The checkpoint, voice WAV and test recordings are separate from the package.
 
+**This branch needs a Gufo that no release has yet.** It uses the
+conversation items of [Gufo #2771](https://github.com/gufo-org/gufo/issues/2771):
+pictures, system messages and consumed events. Until Gufo has them, point
+the flake at a checkout that does. To use a release today, take
+[v0.2.1](https://github.com/mecattaf/minicpmo-gufo-extension/tree/v0.2.1),
+which patches Gufo 0.45.0.
+
 ```bash
-nix build --accept-flake-config
+nix build --accept-flake-config --override-input gufo path:/path/to/gufo
 ./result/bin/gufo diagnose --section extensions --json
 export PATH="$PWD/result/bin:$PATH"
 ```
@@ -133,20 +140,22 @@ gufo serve asr --model "$model" --minicpmo-voice "$voice" \
 ```
 
 Open a second terminal at the extension root with Python 3.11+ and
-`websockets` 16 or 17. Try a typed arithmetic question over nine seconds
-of silent PCM. Choose a new output directory for each run.
+`websockets` 16 or 17. With Pillow, eSpeak NG and FFmpeg installed, you can
+try a synthetic spoken question and an application message.
 
 ```bash
-python3 bench/socket_replay.py --out probe-run --cases probe --wav
+python3 bench/items/run.py --cases voice system --wav probe-run
 ```
 
-Check `probe-run/probe.json` for the receipts and answer. The WAV holds
-assistant audio only. Add `--mode text` to skip synthesis.
+Each line reports what the model read and said, and `"wrong": []` if
+every item was consumed once and in order. The folder holds its speech as
+raw 24 kHz PCM16.
 
-For interactive use, run `python3 examples/talk.py --adaptive-buffer` with
+For interactive use, run `python3 examples/talk.py` with
 headphones and PipeWire. Try `/say What did
-I just ask?` then Enter. Press `l` then Enter to let the model listen
-quietly, or `x` then Enter to interrupt it. Run `python3 examples/talk.py --text-output`
+I just ask?` then Enter. Use `/look screen.png` to show a picture,
+`/note The job finished` to tell it something as the application, or
+`x` to interrupt it. Run `python3 examples/talk.py --text-output`
 on its own to disable synthesis. This client always opens the mic. It handles
 speech and typed messages. Use [the controls](CONTROLS.md) to choose between
 holding playback, ducking volume and interrupting an answer. With
@@ -156,7 +165,7 @@ took about 138 ms in a clean replay. Echo and noise can trigger it.
 
 For pictures, install the matching [vision file](models/README.md).
 Start the same server with `--minicpmo-vision`. For occasional fine
-desktop detail, set `image_max_slices` to 6 on just that picture.
+desktop detail, send just that picture with `"detail": "high"`.
 More tiles cost time and context. A tight crop can be faster.
 [Compare picture detail, reading accuracy and speed](bench/VIDEO.md#choosing-a-detail-level-for-1080p).
 The [full sweep](bench/VIDEO.md) also covers 360p, 540p and 720p.
@@ -164,34 +173,24 @@ The [full sweep](bench/VIDEO.md) also covers 360p, 540p and 720p.
 Connect to `ws://127.0.0.1:19067/v1/realtime` without an intent.
 After `session.created`, configure output, instructions and tools before the
 first input. Send continuous 24 kHz mono PCM16, including silence, through
-`input_audio_buffer.append`. Read replies concurrently. Each completed
-second produces a receipt, even while the model listens. Send an optional
-picture, typed text and listening controls on that same sample clock.
+`input_audio_buffer.append`. Read replies concurrently. Send pictures,
+typed text and application messages as items at any time. An event says
+when the model has read each one, even while it only listens.
 
 - [Realtime protocol and examples](REALTIME.md) covers timing, structured
   calls, results and error handling.
-- [Replay tests](bench/socket_README.md) exercise this path without devices.
-  [Audio only](bench/realtime.py) uses the smaller continuous interface.
+- [Conversation tests](bench/items/README.md) exercise this path without devices.
 
 ## Scope and compatibility
 
-- This release needs Gufo 0.45.0 with the packaged host patch, which the
-  flake applies. It does not build on stock v0.46.0 or on current `main`.
-  Stock v0.45.0 (API 0.3.138) refuses the manifest (`>= 0.3.141`); for
-  continuous CLI input there, follow the [CLI-only
-  steps](packaging/README.md).
-  [Gufo #2707](https://github.com/gufo-org/gufo/pull/2707) merged after
-  v0.46.0 with a continuous socket whose interface differs from this one. This checkout also needs the follow-up for annotations,
-  unit receipts and asynchronous tool results, plus the separate change for
-  [application updates and detail selection](REALTIME.md#application-events-and-per-picture-detail). The flake carries both in
-  the [release patch](packaging/gufo-0.45-duplex.patch). A separate
-  [main patch](packaging/gufo-main-duplex.patch) targets a8c1d609 and no
-  longer applies to `main`.
-  Use one matching patch and rebuild the module against that host.
-  Each speaking unit here ends a response. Group them by turn ID.
-  The merged upstream version groups several units into one response.
-  Its SDK differs. An API version check alone cannot establish compatibility.
-  Avoid layering these patches over an updated upstream voice API.
+- This branch needs a Gufo with the conversation items of
+  [#2771](https://github.com/gufo-org/gufo/issues/2771), unpatched. It does
+  not build on v0.46.0 or older. The events of v0.2.1
+  (`input_audio_buffer.annotate`, `.processed` and `.event`) are gone. So
+  are quiet observation (`listen_only`), per-unit receipts with their
+  timings and context size, and the client's `--adaptive-buffer`, which
+  needed those receipts. For continuous CLI input on stock v0.45.0, follow
+  the [CLI-only steps](packaging/README.md).
 - If the bundled module is missing, unset `GUFO_EXTENSIONS_DIR` before
   starting the packaged Gufo. An inherited setting overrides its default.
 - Typed input and text output still need a running audio stream, which

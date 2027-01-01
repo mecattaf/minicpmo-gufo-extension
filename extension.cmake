@@ -25,7 +25,9 @@ gufo_extension_target(
 )
 if(TARGET minicpmo_realtime_test)
   get_target_property(_minicpmo_headers MiniCPMO::Duplex INTERFACE_INCLUDE_DIRECTORIES)
-  target_include_directories(minicpmo_realtime_test PRIVATE ${_minicpmo_headers})
+  # The test includes the provider, which needs Gufo's generated constants.
+  target_include_directories(minicpmo_realtime_test PRIVATE ${_minicpmo_headers}
+    "${CMAKE_BINARY_DIR}/extensions/gufo")
   add_test(NAME minicpmo.realtime COMMAND minicpmo_realtime_test)
   set_tests_properties(minicpmo.realtime PROPERTIES LABELS "minicpmo;cpu")
 endif()

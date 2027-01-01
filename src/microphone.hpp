@@ -7,8 +7,8 @@
 #include <vector>
 
 namespace gufo::models::minicpmo {
-// Shared by the provider and fixture replay. The caller owns the annotation
-// until a unit completes. A packet can span a unit boundary.
+// Shared by the provider and fixture replay. The engine gets the input with
+// the packet that fills a unit. A packet can span a unit boundary.
 class Microphone {
 public:
   static constexpr std::size_t kRate = 24000;

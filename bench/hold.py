@@ -10,7 +10,7 @@ import time
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
-from talk import Audio, FRAME, SILENCE, pump, receive
+from talk import Conversation, FRAME, SILENCE, pump, receive
 from websockets.asyncio.client import connect
 
 
@@ -45,7 +45,7 @@ class Speaker:
         pass
 
 
-class Capture(Audio):
+class Capture(Conversation):
     def __init__(self, lead):
         super().__init__(lead)
         self.reply = bytearray()

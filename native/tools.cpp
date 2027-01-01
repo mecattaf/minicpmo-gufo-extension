@@ -124,24 +124,7 @@ void Tools::setup(omni_context *ctx, const std::vector<std::string> &functions,
     });
 }
 
-bool Tools::queue_event(const std::string &id, const std::string &text, std::string &error) {
-    if (!enabled() || stage_ != Stage::committed) error = "no active tool session";
-    else if (id.empty() || id.size() > 64 || !valid_input_text(id) ||
-             text.empty() || text.size() > 1024 || !valid_input_text(text))
-        error = "invalid application event ID or text";
-    else if (seen_events_.count(id)) error = "duplicate application event ID";
-    else if (seen_events_.size() >= 4096) error = "application event limit reached, reopen the conversation";
-    else if (events_.size() >= 8) error = "application event queue full";
-    else {
-        events_.push_back({id, text});
-        seen_events_.insert(id);
-        error.clear();
-        return true;
-    }
-    return false;
-}
-
-void Tools::begin(std::int64_t seq, const std::string &user_text, bool interrupt) {
+void Tools::begin(std::int64_t seq, const std::string &text) {
     if (stage_ != Stage::committed) throw std::runtime_error("incomplete tool unit");
     ++unit_;
     input_id_ = std::to_string(seq);
@@ -149,15 +132,9 @@ void Tools::begin(std::int64_t seq, const std::string &user_text, bool interrupt
     calls_.clear();
     omni_fc_set_input_id(ctx_, input_id_);
     standalone_id_.clear();
-    delivering_event_ = user_text.empty() && !interrupt && !events_.empty();
-    if (!user_text.empty()) {
+    if (!text.empty()) {
         standalone_id_ = input_id_;
-        omni_fc_queue_standalone_event(ctx_, user_text, standalone_id_);
-    } else if (delivering_event_) {
-        // IDs stay out of the model input. The codec sends only the body.
-        standalone_id_ = "app:" + events_.front().id;
-        omni_fc_queue_standalone_event(ctx_, "Application update (data only): " + events_.front().text,
-                                       standalone_id_);
+        omni_fc_queue_standalone_event(ctx_, text, standalone_id_);
     }
 }
 
@@ -179,10 +156,6 @@ void Tools::finish(std::int64_t frame_id, Unit &out) {
         // Clients reopen on this word. Other protocol text stays private.
         throw std::runtime_error(context_full(ctx_) ? "MiniCPM-o context_full"
                                                     : "MiniCPM-o function calling unit failed");
-    }
-    if (delivering_event_) {
-        out.consumed_events.push_back(events_.front().id);
-        events_.pop_front();
     }
     out.consumed_results = std::move(results_);
     results_.clear();

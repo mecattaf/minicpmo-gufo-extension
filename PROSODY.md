@@ -48,8 +48,7 @@ that full duplex will reproduce the same performance.
 ## Timing a pause
 
 Press Enter in `talk.py` to hold playback at the next 20 ms block.
-This also stops sending microphone packets. For continued observation,
-`listen_only` keeps a unit quiet. It leaves queued audio intact. Use
+This also stops sending microphone packets. Use
 [interrupt and local flush](REALTIME.md#interruption-and-playback) to
 discard an unfinished reply. Startup listening and the speak threshold
 govern turn entry in ordinary duplex.

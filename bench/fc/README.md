@@ -1,5 +1,10 @@
 # Tool calls and application updates during duplex speech
 
+> These recordings and the scripts that made them belong to v0.2.1, which
+> used its own events on a patched Gufo 0.45.0. To repeat them, check out
+> the `v0.2.1` tag. Some of the scripts named here exist only there.
+> [items](../items/README.md) tests the current events.
+
 The [socket tests](#socket-fixture) use Gufo's realtime API. They cover
 [independent updates](#application-updates-and-delayed-results),
 [context exhaustion](#an-update-at-context-exhaustion) and
@@ -349,6 +354,10 @@ cd "$(mktemp -d)"
 "$test_build" --adapter-test
 ./fc-adapter-test
 ```
+
+Link it to the v0.2.1 library. Built with newer Gufo kernels,
+`libggml-hip.so` needs a memory function that only a Gufo host provides,
+so standalone programs no longer link with it.
 
 [The C++ test](adapter_test.cpp) links the real parser and call manager
 and substitutes synthetic events for GPU decoding. It checks invalid tool
