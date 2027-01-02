@@ -69,15 +69,15 @@ The flake uses an unpatched Gufo and its own SDK module installer. It
 provides an isolated executable.
 The checkpoint, voice WAV and test recordings are separate from the package.
 
-**This branch needs a Gufo that no release has yet.** It uses the
-conversation items of [Gufo #2771](https://github.com/gufo-org/gufo/issues/2771):
-pictures, system messages and consumed events. Until Gufo has them, point
-the flake at a checkout that does. To use a release today, take
-[v0.2.1](https://github.com/mecattaf/minicpmo-gufo-extension/tree/v0.2.1),
+**This branch needs a Gufo newer than v0.46.0.** It uses the conversation
+items of [Gufo #2783](https://github.com/gufo-org/gufo/pull/2783): pictures,
+system messages and consumed events. They are on Gufo's main but in no release
+yet, so the flake pins the commit that added them. To use a Gufo release today,
+take [v0.2.1](https://github.com/mecattaf/minicpmo-gufo-extension/tree/v0.2.1),
 which patches Gufo 0.45.0.
 
 ```bash
-nix build --accept-flake-config --override-input gufo path:/path/to/gufo
+nix build --accept-flake-config
 ./result/bin/gufo diagnose --section extensions --json
 export PATH="$PWD/result/bin:$PATH"
 ```

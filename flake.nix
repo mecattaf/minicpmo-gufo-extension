@@ -1,8 +1,7 @@
 {
   description = "MiniCPM-o 5.5 duplex conversations for Gufo on Strix Halo";
-  # Needs the voice conversation items of gufo-org/gufo#2771. Until Gufo has
-  # them, build with --override-input gufo path:/a/checkout/that/does.
-  inputs.gufo.url = "github:gufo-org/gufo/32bb4fd5e166847e1568d74acd025118c619227b";
+  # The first commit with the voice conversation items (gufo-org/gufo#2783).
+  inputs.gufo.url = "github:gufo-org/gufo/71a758335fff84e148c868f22da55b567135705d";
   inputs.nixpkgs.follows = "gufo/nixpkgs";
   nixConfig = {
     extra-substituters = [ "https://gufo.cachix.org" ];

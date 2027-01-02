@@ -13,7 +13,7 @@ For a development build, start in a scratch directory with these siblings.
 | Directory | Source | Revision |
 | --- | --- | --- |
 | ext | This repository | Current checkout |
-| gufo | gufo-org/gufo | One with the conversation items of [#2771](https://github.com/gufo-org/gufo/issues/2771) |
+| gufo | gufo-org/gufo | 71a758335fff84e148c868f22da55b567135705d or later |
 | omni | OpenBMB/llama.cpp-omni | de250a94fbeb31711891e702b12963002bf676a7 |
 
 Gufo also supplies the kernels. The native adapter compiles
