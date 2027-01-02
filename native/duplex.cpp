@@ -37,11 +37,22 @@ llama_perf_context_data performance(llama_context *llm) {
     return perf;
 }
 
+std::shared_ptr<vision_image_u8> decode(const std::vector<std::uint8_t> &encoded) {
+    auto picture = std::shared_ptr<vision_image_u8>(vision_image_u8_init(), vision_image_u8_free);
+    if (!picture || encoded.size() > 32*1024*1024 ||
+        !vision_image_load_from_bytes(encoded.data(), encoded.size(), picture.get()) ||
+        picture->nx <= 0 || picture->ny <= 0 ||
+        picture->buf.size() != 3ULL * picture->nx * picture->ny) return nullptr;
+    return picture;
+}
+
 bool finite_pcm(const float *samples, std::size_t n) {
     return n == 0 || (samples && std::all_of(samples, samples + n,
         [](float x) { return std::isfinite(x); }));
 }
 } // namespace
+
+bool valid_picture(const std::vector<std::uint8_t> &encoded) { return decode(encoded) != nullptr; }
 
 struct Model::Impl {
     Config config;
@@ -261,11 +272,8 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
         else if (input.image.empty()) out.picture = Picture::missing;
         else if (!ctx->ctx_vision) out.picture = Picture::disabled;
         else {
-            auto picture = std::shared_ptr<vision_image_u8>(vision_image_u8_init(), vision_image_u8_free);
-            if (!picture || input.image.size() > 32*1024*1024 ||
-                !vision_image_load_from_bytes(input.image.data(), input.image.size(), picture.get()) ||
-                picture->nx <= 0 || picture->ny <= 0 ||
-                picture->buf.size() != 3ULL * picture->nx * picture->ny) {
+            auto picture = decode(input.image);
+            if (!picture) {
                 out.picture = Picture::invalid;
             } else {
                 frame.decoded_image = std::move(picture);
@@ -280,7 +288,7 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
     s.failed = true;
     if (input.interrupt && was_speaking) s.interrupt();
     if (s.tools.enabled()) {
-        s.tools.begin(frame.user_seq, input.text, input.interrupt);
+        s.tools.begin(frame.user_seq, input.text);
     } else {
         ctx->live_user_text = input.text;
     }
@@ -323,9 +331,7 @@ Unit Duplex::submit(const float *pcm, std::size_t count, const Input &input) {
         out.audio_pending = true;
         s.pending_id = id;
         s.submitted = start;
-        // A failed PCM completion must not leave the caller with a receipt.
-        if (!input.stream_text || !out.speak || !out.consumed_events.empty() || !out.consumed_results.empty())
-            finish_audio(out);
+        if (!input.stream_text || !out.speak) finish_audio(out);
     }
     return out;
 }
@@ -349,14 +355,6 @@ void Duplex::finish_audio(Unit &out) {
     s.failed = false;
     out.audio_pending = false;
     out.total_ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
-}
-
-bool Duplex::queue_event(const std::string &id, const std::string &text, std::string &error) {
-    if (impl_->failed || !impl_->tools.enabled()) {
-        error = "no active tool session";
-        return false;
-    }
-    return impl_->tools.queue_event(id, text, error);
 }
 
 bool Duplex::add_tool_output(const std::string &call_id, const std::string &output, std::string &error) {

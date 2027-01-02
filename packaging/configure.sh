@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run in the Gufo 0.45 llama-cpp-reference development shell, from a scratch directory.
+# Run in the Gufo llama-cpp-reference development shell, from a scratch directory.
 set -euo pipefail
 cmake -S "${OMNI_SOURCE_DIR:-omni}" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 \
   -DGGML_HIP=ON -DCMAKE_HIP_ARCHITECTURES=gfx1151 \

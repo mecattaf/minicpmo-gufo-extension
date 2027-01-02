@@ -13,10 +13,10 @@ For a development build, start in a scratch directory with these siblings.
 | Directory | Source | Revision |
 | --- | --- | --- |
 | ext | This repository | Current checkout |
-| gufo | gufo-org/gufo | 3b440f2445c2901626220821dc0f0ebb7b6a52c1 |
+| gufo | gufo-org/gufo | 71a758335fff84e148c868f22da55b567135705d or later |
 | omni | OpenBMB/llama.cpp-omni | de250a94fbeb31711891e702b12963002bf676a7 |
 
-Use a clean Gufo checkout for the kernels. The native adapter compiles
+Gufo also supplies the kernels. The native adapter compiles
 against libomni in C++17 and presents a small separate interface to the
 Gufo module. Leave the build and prefix directories in place after install.
 
@@ -32,22 +32,17 @@ nix develop --accept-flake-config ./gufo#llama-cpp-reference -c bash -ec '
 '
 ```
 
-Set `sdk` to the host SDK. For v0.45.0 with WebSocket support, apply
-`gufo-0.45-duplex.patch` to a separate checkout named `host`. For main
-at a8c1d609d851319c1dbd41399612dcf8fe084685 use `gufo-main-duplex.patch`.
-Build the SDK in that checkout.
+Build the SDK of the same checkout. Gufo needs no patch.
 
 ```bash
-git -C host apply ../ext/packaging/gufo-0.45-duplex.patch
-nix build --accept-flake-config ./host#release-sdk -o sdk
+nix build --accept-flake-config ./gufo#release-sdk -o sdk
 export CMAKE_PREFIX_PATH="$PWD/prefix:$PWD/prefix/lib64/cmake/MiniCPMO"
 export GUFO_EXTENSIONS_DIR="$PWD/modules"
 sdk/bin/gufo extension install "$PWD/ext" --yes
 sdk/bin/gufo diagnose --section extensions --json
 ```
 
-To use an unmodified v0.45.0 SDK for CLI only, skip the host patch.
-In a disposable copy of the extension run
+To use a v0.45.0 SDK for CLI only, work in a disposable copy of the extension and run
 `git -C ext apply -R packaging/enable-realtime.patch` before installation.
 This removes the socket registration and its flag, excludes its translation
 unit and uses API 0.3.138. Both transports use the native duplex engine.
@@ -55,9 +50,9 @@ unit and uses API 0.3.138. Both transports use the native duplex engine.
 ## Live images and functions
 
 The flake sets a default `OMNI_SLICE_CAP=9`. This is a ceiling.
-The default request is one slice. A client can request more on a
-[single picture](../REALTIME.md#ask-for-detail-once). An explicit
-`--minicpmo-max-slices` sets the default and limits all requests to that value.
+The default is one slice. A client gets the ceiling for a
+[single picture](../REALTIME.md#ask-for-detail-once) with high detail. An
+explicit `--minicpmo-max-slices` sets both the default and the ceiling.
 If launching with the SDK
 directly, set the same environment variable **before** starting Gufo.
 Upstream otherwise caps every explicit request at one.
@@ -83,9 +78,7 @@ actual recovery. `MCPMO_DEVICE_SNAPSHOT=1` selects the candidate and
 For the socket, the provider forwards assistant text while the speech
 worker is still running. Set `MCPMO_WAIT_FOR_PCM=1` to compare with
 waiting for speech before publishing text. The audio callback is drained
-before another unit even if the client cancels. Units acknowledging
-consumption of an independent update or a tool result wait for successful
-completion first. This limits early captions on those units.
+before another unit even if the client cancels.
 
 [t2w-finalized.patch](t2w-finalized.patch) checks the native vocoder's
 host-side finalization flag directly. The previous accessor materialized
@@ -146,9 +139,9 @@ upstream setting for a [comparison](../bench/README.md#fifth-speech-chunk).
 
 With Gufo testing enabled, include the extension via
 `-DGUFO_EXTENSION_DIRS=/absolute/path/to/ext` and the CMake prefix above.
-Build `minicpmo_duplex_test`, then run `ctest -R '^minicpmo[.]duplex$'`
-from the build tree. Its deterministic transport fixture checks partial
-input, listening, continuation, PCM and timing records without weights.
+Build `minicpmo_duplex_test` and `minicpmo_realtime_test`, then run
+`ctest -R '^minicpmo[.]'` from the build tree. They check the CLI
+transport and the WebSocket provider with a scripted engine and no weights.
 [GPU replay](../bench/README.md) exercises the actual models separately.
 
 ## Speech output projection

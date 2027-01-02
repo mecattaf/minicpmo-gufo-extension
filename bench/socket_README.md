@@ -1,5 +1,10 @@
 # Gufo mixed voice replay
 
+> These recordings and the scripts that made them belong to v0.2.1, which
+> used its own events on a patched Gufo 0.45.0. To repeat them, check out
+> the `v0.2.1` tag. Some of the scripts named here exist only there.
+> [items](items/README.md) tests the current events.
+
 Start one Gufo server at a time with the same reference voice, model
 context, instructions and vision options. Use `--minicpmo-vision` for
 pictures. Use only synthetic inputs. JSON traces include assistant text
@@ -317,7 +322,7 @@ python3 bench/render.py --caller caller.wav --reply speech/correction.wav \
 
 ## Compare playback policies
 
-[playout.py](playout.py) feeds the same captured PCM and arrival times
+[playout.py](https://github.com/mecattaf/minicpmo-gufo-extension/blob/v0.2.1/bench/playout.py) feeds the same captured PCM and arrival times
 through [the example client](../examples/talk.py) on a 20 ms clock.
 It verifies each recording's hash and checks both fixed policies against
 the renderer sample by sample. To summarize the included measurements

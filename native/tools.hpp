@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <deque>
 #include <set>
 #include <string>
 #include <vector>
@@ -31,8 +30,7 @@ public:
     bool enabled() const noexcept { return ctx_ != nullptr; }
     void setup(omni_context *ctx, const std::vector<std::string> &functions,
                const std::string &system, const std::string &voice, bool audio);
-    bool queue_event(const std::string &id, const std::string &text, std::string &error);
-    void begin(std::int64_t seq, const std::string &user_text, bool interrupt);
+    void begin(std::int64_t seq, const std::string &text);
     void finish(std::int64_t frame_id, Unit &out);
     bool result(const std::string &call_id, const std::string &content, std::string &error);
 
@@ -43,11 +41,8 @@ private:
     enum class Stage { waiting, started, spoken, committed, failed };
     Stage stage_ = Stage::committed;
     int unit_ = -1;
-    struct Event { std::string id, text; };
-    std::deque<Event> events_;
-    std::set<std::string> seen_events_, open_calls_;
+    std::set<std::string> open_calls_;
     std::string standalone_id_;
-    bool delivering_event_ = false;
     std::vector<std::string> starts_, feedback_, results_;
 };
 

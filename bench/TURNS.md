@@ -1,5 +1,10 @@
 # Turn taking on Strix Halo
 
+> These recordings and the scripts that made them belong to v0.2.1, which
+> used its own events on a patched Gufo 0.45.0. To repeat them, check out
+> the `v0.2.1` tag. Some of the scripts named here exist only there.
+> [items](items/README.md) tests the current events.
+
 Gufo 0.45.0, Framework Desktop with a Ryzen AI Max+ 395 and 128 GB
 shared memory, Radeon 8060S (gfx1151), Linux, ROCm 10.1. Tested on
 30 December 2026. All model runs used Gufo's CLI or WebSocket, the

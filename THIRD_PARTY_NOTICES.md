@@ -1,6 +1,6 @@
 # Third-party notices
 
-This extension links to the [Gufo 0.45 extension SDK](https://github.com/gufo-org/gufo/tree/v0.45.0).
+This extension links to the [Gufo extension SDK](https://github.com/gufo-org/gufo).
 The separately built native adapter links to [OpenBMB/llama.cpp-omni](https://github.com/OpenBMB/llama.cpp-omni/tree/de250a94fbeb31711891e702b12963002bf676a7).
 See its [dependency notices](https://github.com/OpenBMB/llama.cpp-omni/tree/de250a94fbeb31711891e702b12963002bf676a7/licenses) and license below.
 
@@ -36,7 +36,7 @@ SOFTWARE.
 
 ## Gufo and its Qwen4 kernels
 
-The [quantized HIP tier](https://github.com/gufo-org/gufo/tree/v0.45.0/src/families/qwen/qwen4exp_mmq)
+The [quantized HIP tier](https://github.com/gufo-org/gufo/tree/main/src/families/qwen/qwen4exp_mmq)
 incorporates llama.cpp / ggml at 5c0e9468378eba6bf3cc1989ff5d62fbbe4d9e3a.
 The ggml authors' MIT notice above also covers these kernels.
 

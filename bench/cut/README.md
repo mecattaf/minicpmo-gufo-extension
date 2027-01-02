@@ -32,27 +32,7 @@ random generator. For this reason comparing rollback with forced listening
 only checks positions and recovery, while host versus device compares exact
 outputs. No assertion is made about rollback of partially played speech.
 
-## CPU check for the Gufo cancellation callback
-
-[response.cpp](response.cpp) drives the provider with a fake inference
-engine. Its first speaking unit returns text and no samples. The next
-contains a correction. Cancelling during that second unit must drain the
-audio callback and preserve the correction. Cancelling the first unit of
-a fresh reply can still use the snapshot.
-
-Use a patched Gufo source checkout and its CPU test build with this
-extension selected. Build the `minicpmo_duplex_test` target first for
-the shared support libraries. These Linux commands run from the extension
-root. Set `gufo` and `build` to the absolute source and build directories.
-
-```bash
-"${CXX:-c++}" -std=c++20 -O1 -ffunction-sections -fdata-sections -Wl,--gc-sections \
-  -Inative -I"$gufo" -I"$gufo/include" -I"$build/extensions/gufo" \
-  -I"$build/src/ext/public-include" bench/cut/response.cpp \
-  "$build/libgufo_core.a" "$build/src/platform/ffi/rust_bundle/cargo/checked/libgufo_rust.a" \
-  -lopus -lpthread -ldl -lm -o /tmp/minicpmo-response-test
-/tmp/minicpmo-response-test
-```
-
-The test uses Gufo's real resampler. The linker discards unused registration
-code. It requires no weights, GPU, microphone or network.
+The Gufo provider no longer uses this rollback, because it would also drop
+what the model read in the same unit.
+[minicpmo_realtime_test.cpp](../../tests/minicpmo_realtime_test.cpp)
+covers its cancellation.

@@ -5,7 +5,7 @@
    "name": "minicpmo",
    "version": "0.2.1",
 -  "api_version": ">= 0.3.138",
-+  "api_version": ">= 0.3.141",
++  "api_version": ">= 0.3.158",
    "entry": "minicpmo_register",
    "registration_target": "gufo_minicpmo",
    "depends": [],
@@ -153,7 +153,7 @@
    LINK_LIBRARIES gufo_ext_runtime gufo_ext_core MiniCPMO::Duplex
  )
  
-@@ -17,3 +17,15 @@
+@@ -17,3 +17,17 @@
    add_test(NAME minicpmo.duplex COMMAND minicpmo_duplex_test)
    set_tests_properties(minicpmo.duplex PROPERTIES LABELS "minicpmo;cpu")
  endif()
@@ -165,7 +165,9 @@
 +)
 +if(TARGET minicpmo_realtime_test)
 +  get_target_property(_minicpmo_headers MiniCPMO::Duplex INTERFACE_INCLUDE_DIRECTORIES)
-+  target_include_directories(minicpmo_realtime_test PRIVATE ${_minicpmo_headers})
++  # The test includes the provider, which needs Gufo's generated constants.
++  target_include_directories(minicpmo_realtime_test PRIVATE ${_minicpmo_headers}
++    "${CMAKE_BINARY_DIR}/extensions/gufo")
 +  add_test(NAME minicpmo.realtime COMMAND minicpmo_realtime_test)
 +  set_tests_properties(minicpmo.realtime PROPERTIES LABELS "minicpmo;cpu")
 +endif()

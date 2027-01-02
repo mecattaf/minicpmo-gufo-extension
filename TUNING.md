@@ -28,7 +28,7 @@ client has no acoustic echo cancellation.
 | --- | --- | --- |
 | Short opening questions take too long | Add `--minicpmo-startup-listen 0` | Restart Gufo |
 | The assistant speaks during a walkthrough | Toggle quiet observation with `l` then Enter | Client |
-| Speech breaks up halfway through | Try `python3 examples/talk.py --adaptive-buffer` | Client |
+| Speech breaks up halfway through | Try `python3 examples/talk.py --buffer-ms 150` | Client |
 | Old speech continues over a correction | Press `x` then Enter and keep talking | Client and next available unit |
 | Small screen text is wrong | Send a tight crop before increasing detail | Picture source |
 | Input falls further behind every second | Reduce image frequency and detail. Check completion lag | Client and server |
@@ -64,31 +64,26 @@ you need a predictable stop.
 - **Keep the next word.** Enter holds queued playback and stops sending
   microphone packets. Enter again resumes. Audio captured during hold
   is discarded. An already submitted unit can still finish.
-- **Discard the answer.** `x` then Enter flushes local playback and marks
-  the next available unit with `interrupt: true`, which implies quiet
-  observation. The client suppresses stale audio through the matching
-  receipt. Sound already sent to a device may still play.
+- **Discard the answer.** `x` then Enter flushes local playback, drops the
+  rest of the open reply and sends `response.cancel`. The model only
+  listens in the next unit. Sound already sent to a device may still play.
 - **Cut on microphone activity.** Try `--interrupt-dbfs -35` on the
   headset client. One synthetic correction triggered a local cut in
   138 ms on both decoders. This can mistake noise for a speaker.
   [Check how it arms](CONTROLS.md#automatic-interruption-with-a-headset)
   before using it. It cannot guarantee that the next answer waits.
-- **Let the model observe.** `l` then Enter keeps sending input with
-  `listen_only`. Buffered speech can resume later. `m` sends
-  silence and permits replies. `d` lowers playback by 12 dB while both
-  streams continue. Set `--duck-db` to 1–60 to change the reduction.
+- **Keep listening.** `m` sends silence and permits replies. `d` lowers
+  playback by 12 dB while both streams continue. Set `--duck-db` to 1–60
+  to change the reduction.
 
-Start with zero playback reserve for the earliest sound. Across 50
-recorded turns, `--adaptive-buffer` reduced nine within-turn gaps to one
-30 ms gap. It added a median 150 ms at onset, falling to 40 ms on later
-turns. A fixed `--buffer-ms 150` also waits after a mid-reply underrun,
-which can stretch a gap. Choose one policy. Neither hides a multi-second
-stall. Compare the [paired playback simulations](bench/socket_README.md#compare-playback-policies)
-and [interactive controls](CONTROLS.md).
+Start with zero playback reserve for the earliest sound. A fixed
+`--buffer-ms 150` starts every reply that much later and also waits after
+a mid-reply underrun. It does not hide a multi-second stall. See the
+[interactive controls](CONTROLS.md).
 
 In a custom client, scope `response.cancel` to an active `response_id`.
 Cancellation is best effort during output. Inference inside the current
-append can continue. Clearing input drops partial audio and its annotation.
+append can continue. Clearing input drops partial audio only.
 Neither operation retracts a published tool call or undoes heard speech.
 
 ## Voice, expression and speaking rate
@@ -125,10 +120,10 @@ it correctly from a 640 × 320 crop in the [mixed replay](bench/DUPLEX.md).
 For occasional close inspection, prefix the server command with
 `OMNI_SLICE_CAP=6` and add `--minicpmo-vision`. Omit
 `--minicpmo-max-slices` to keep one overview by default. Send
-`image_max_slices: 6` alongside a single image and its ID. The next
+`"detail": "high"` with a single picture. The next
 picture uses the default again. An explicit server flag sets **both**
-the default and the client ceiling. The process cap is 1–9, default 9
-in the packaged wrapper. Read the advertised limits in `session.duplex`.
+the default and what `high` means. The process cap is 1–9, default 9
+in the packaged wrapper.
 Actual tile count depends on geometry. High detail can cost several
 seconds, even when the image repeats. See [resolution and cadence](bench/VIDEO.md).
 
@@ -142,16 +137,16 @@ ended near 20,000 occupied cells. Neither fell a full second behind.
 This is one workload. A sliding context can forget earlier details.
 
 On the [socket](REALTIME.md), set the output mode and tool catalog
-before input. Check capabilities again after `session.updated`. Audio
+before input. Audio
 and text are alternative modes. Text skips synthesis but still requires
 the voice assets. A worker can inspect a screen independently while
 Gufo runs with vision disabled.
 
-Use an annotation for user words or a picture. In a tool-enabled session,
-send independent updates as `input_audio_buffer.event`. A typed correction
-or interrupt defers the update. Coalesce frequent changes before the
-eight-entry queue fills. Track `consumed_events` and `consumed_results`
-on processed receipts. A queued ID alone cannot establish consumption.
+Send user words, pictures and independent updates as
+[items](REALTIME.md#send-one-sample-clock). Each unit takes one picture and
+one text, so coalesce frequent changes. Track
+`conversation.item.consumed`. An accepted item alone cannot establish
+that the model has read it.
 Authorize tools in your application and keep task state outside Gufo.
 Scope callbacks to their connection because IDs can repeat after reconnect.
 
@@ -171,10 +166,9 @@ parts of a conversation. Neither establishes a voice quality winner.
 
 1. Compare the same caller audio at several start offsets. Measure first
    audible output from the end of the question. Text can arrive earlier.
-2. Track each input boundary to `response.done` or the processed receipt
-   for a silent step. A growing delay indicates a backlog. Compare sent
-   samples against acknowledged `sample_end`. The example client stops
-   at five seconds of unacknowledged microphone input.
+2. Track how long `conversation.item.consumed` takes after an item is
+   sent. It normally comes within one unit plus that unit's processing
+   time. A growing delay indicates a backlog.
 3. If lag grows with pictures, compare encoder time and multi-token
    prefill with audio alone. Set `MCPMO_PROFILE_UNITS=1` on a disposable
    test server for per-unit counters. Keep logs private. CLI
